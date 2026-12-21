@@ -157,30 +157,28 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
 #panel.box #guide i{display:none}
 #panel.box #guide::after{left:14px;right:14px}
 #panel.box #text .w{transition:color .12s ease}
-#panel.box #text .w.cur{color:var(--amber);text-shadow:0 0 18px rgba(255,180,63,.55)}
+#panel.box #text .w.cur{color:#fff;text-shadow:none}
 
 #pclip{position:absolute;inset:0;overflow:hidden}
 #mirror{position:absolute;inset:0;transform-origin:center}
 #panel.mx #mirror{transform:scaleX(-1)}
 #scroller{position:absolute;top:0;left:0;width:100%;will-change:transform}
 #text{padding:0 var(--pad);font-size:var(--fs);line-height:var(--lh);font-weight:600;
-  letter-spacing:-.008em;color:var(--tc);text-align:left;
+  letter-spacing:-.008em;color:#fff;text-align:left;
   text-rendering:optimizeSpeed;-webkit-font-smoothing:antialiased}
 #text p{margin:0 0 .55em}
 #text p:last-child{margin-bottom:0}
 #text .w{transition:color .14s ease,background-color .14s ease,box-shadow .14s ease,text-shadow .14s ease}
-#text .w.far{color:rgba(255,255,255,.27);text-shadow:none}
-#text .w.done{color:rgba(255,255,255,.34);text-shadow:none}
-#text .w.cur{color:var(--amber);text-shadow:0 0 22px rgba(255,180,63,.45)}
-#text .w.cur.done{color:var(--amber)}
+#text .w.far{color:#fff;text-shadow:none}
+#text .w.done{color:#fff;text-shadow:none}
+#text .w.cur{color:#fff;text-shadow:none}
+#text .w.cur.done{color:#fff}
 /* kelime takibi (wm): tek bir ışık yanar — söylenen kelime; sonraki kelimeye geçince
    öncekinin ışığı söner (soluk "okundu" haline döner), sıradaki kelime turuncu yanar */
 #panel.wm #text .w{transition:color .1s ease,box-shadow .12s ease}
-#panel.wm #text .w.far{color:rgba(255,255,255,.25)}
-#panel.wm #text .w.cur{color:#1c1304;background-color:#ffc14d;border-radius:.3em;
-  padding:.02em .24em;margin:-.02em -.24em;text-shadow:none;
-  box-shadow:0 0 18px rgba(255,170,50,.7),0 0 0 1px rgba(255,220,150,.55),
-    inset 0 1px 0 rgba(255,255,255,.45)}
+#panel.wm #text .w.far{color:#fff}
+#panel.wm #text .w.cur{color:#fff;background-color:transparent;border-radius:0;
+  padding:0;margin:0;text-shadow:none;box-shadow:none}
 
 .veil{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
 .veil.vtop{top:0;height:var(--guide-y);
