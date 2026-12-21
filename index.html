@@ -243,8 +243,13 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
   border-right:2px solid rgba(255,255,255,.32);border-bottom:2px solid rgba(255,255,255,.32);border-radius:0 0 5px 0;
   transition:border-color .15s ease}
 #presize:active::after{border-color:rgba(255,255,255,.7)}
+#protate{position:absolute;right:0;top:0;width:36px;height:36px;z-index:7;touch-action:none;
+  cursor:grab;display:grid;place-items:center}
+#protate::after{content:"";width:15px;height:15px;margin:4px 4px 0 0;border:2px solid rgba(255,255,255,.32);
+  border-left-color:transparent;border-radius:50%;transition:border-color .15s ease}
+#protate:active::after{border-color:rgba(255,255,255,.7);border-left-color:transparent}
 #panel.free{outline:1px dashed rgba(255,255,255,.22);outline-offset:-1px}
-#panel.full #pmove,#panel.full #presize{display:none}
+#panel.full #pmove,#panel.full #presize,#panel.full #protate{display:none}
 
 /* ---------- HUD ---------- */
 .hudbot{position:absolute;left:0;right:0;bottom:0;z-index:10;
@@ -484,6 +489,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
       <div id="tapzone"></div>
       <div id="pmove" aria-label="Kutuyu taşı"></div>
       <div id="presize" aria-label="Boyutlandır"></div>
+      <div id="protate" aria-label="Döndür"></div>
     </div>
 
     <div class="hudbot" id="hudbot">
@@ -1927,17 +1933,24 @@ function exitPrompt() {
   });
 })();
 
-/* ---------------------------------------------------------------- kutuyu taşı / boyutlandır */
+/* ---------------------------------------------------------------- kutuyu taşı / boyutlandır / döndür */
 (function bindPanelFree() {
-  const panel = $('#panel'), grip = $('#pmove'), rz = $('#presize');
-  if (!panel || !grip || !rz) return;
+  const panel = $('#panel'), grip = $('#pmove'), rz = $('#presize'), rot = $('#protate');
+  if (!panel || !grip || !rz || !rot) return;
   const KEY = 'pmFree';
-  let st = null, lastTap = 0;
+  let st = null, lastTap = 0, free = null;
 
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
-  const write = f => { try { localStorage.setItem(KEY, JSON.stringify(f)); } catch (e) {} };
+  const write = () => { if (!free) return; try { localStorage.setItem(KEY, JSON.stringify(free)); } catch (e) {} };
+  const normDeg = d => ((d % 360) + 540) % 360 - 180;
+  const base = () => {
+    if (free) return { x: free.x, y: free.y, w: free.w, h: free.h, r: free.r || 0 };
+    const r = panel.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height, r: 0 };
+  };
 
   function clampF(f) {
+    f.r = f.r || 0;
     const vw = innerWidth, vh = innerHeight;
     f.w = Math.min(Math.max(140, f.w), vw - 8);
     f.h = Math.min(Math.max(90, f.h), vh - 8);
@@ -1946,16 +1959,19 @@ function exitPrompt() {
     return f;
   }
 
-  function paint(f) {
-    panel.style.left = f.x + 'px';
-    panel.style.top = f.y + 'px';
+  function paint() {
+    if (!free) return;
+    panel.style.left = free.x + 'px';
+    panel.style.top = free.y + 'px';
     panel.style.right = 'auto';
-    panel.style.transform = 'none';
-    panel.style.width = f.w + 'px';
-    panel.style.height = f.h + 'px';
+    panel.style.width = free.w + 'px';
+    panel.style.height = free.h + 'px';
+    panel.style.transform = free.r ? 'rotate(' + free.r + 'deg)' : 'none';
+    panel.classList.add('free');
   }
 
   function clear() {
+    free = null;
     ['left', 'top', 'right', 'width', 'height', 'transform'].forEach(k => panel.style.removeProperty(k));
     panel.classList.remove('free');
   }
@@ -1963,17 +1979,21 @@ function exitPrompt() {
   function apply() {
     const f = read();
     if (!f || panel.classList.contains('full') || !$('#scr-run').classList.contains('on')) { clear(); return; }
-    clampF(f);
-    paint(f);
-    panel.classList.add('free');
+    free = clampF(f);
+    paint();
   }
   window.applyFreePos = apply;
 
   function start(e, mode) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const r = panel.getBoundingClientRect();
-    st = { mode, id: e.pointerId, sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height, cur: null };
-    try { (mode === 'move' ? grip : rz).setPointerCapture(e.pointerId); } catch (er) {}
+    const b = base();
+    st = { mode, id: e.pointerId, sx: e.clientX, sy: e.clientY, b, cur: false, hadFree: !!free };
+    if (!free) free = { x: b.x, y: b.y, w: b.w, h: b.h, r: 0 };
+    if (mode === 'rotate') {
+      st.cx = b.x + b.w / 2; st.cy = b.y + b.h / 2;
+      st.a0 = Math.atan2(e.clientY - st.cy, e.clientX - st.cx) * 180 / Math.PI;
+    }
+    try { (mode === 'move' ? grip : mode === 'resize' ? rz : rot).setPointerCapture(e.pointerId); } catch (er) {}
     panel.classList.add('free');
     e.preventDefault(); e.stopPropagation();
   }
@@ -1981,31 +2001,40 @@ function exitPrompt() {
   function move(e) {
     if (!st || e.pointerId !== st.id) return;
     const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
-    const f = st.mode === 'move'
-      ? { x: st.x + dx, y: st.y + dy, w: st.w, h: st.h }
-      : { x: st.x, y: st.y, w: st.w + dx, h: st.h + dy };
-    clampF(f);
-    st.cur = f;
-    paint(f);
+    if (st.mode === 'move') { free.x = st.b.x + dx; free.y = st.b.y + dy; }
+    else if (st.mode === 'resize') { free.w = st.b.w + dx; free.h = st.b.h + dy; }
+    else {
+      const a = Math.atan2(e.clientY - st.cy, e.clientX - st.cx) * 180 / Math.PI;
+      let r = st.b.r + (a - st.a0);
+      const snap = Math.round(r / 90) * 90;
+      if (Math.abs(r - snap) < 5) r = snap;
+      free.r = normDeg(r);
+    }
+    clampF(free);
+    st.cur = true;
+    paint();
     e.preventDefault();
   }
 
   function end(e) {
     if (!st || e.pointerId !== st.id) return;
-    const tap = !st.cur;
-    if (st.cur) write(st.cur);
+    const tap = !st.cur, had = st.hadFree;
     st = null;
-    layout();
     if (tap) {
       const now = performance.now();
-      if (now - lastTap < 400) { try { localStorage.removeItem(KEY); } catch (er) {} clear(); layout(); }
+      if (now - lastTap < 400 && had) { try { localStorage.removeItem(KEY); } catch (er) {} clear(); layout(); }
       lastTap = now;
+      if (!had) free = null;
+      return;
     }
+    write();
+    layout();
   }
 
   grip.addEventListener('pointerdown', e => start(e, 'move'));
   rz.addEventListener('pointerdown', e => start(e, 'resize'));
-  [grip, rz].forEach(el => {
+  rot.addEventListener('pointerdown', e => start(e, 'rotate'));
+  [grip, rz, rot].forEach(el => {
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
@@ -2015,15 +2044,16 @@ function exitPrompt() {
   let press = null;
   panel.addEventListener('pointerdown', e => {
     if (!e.isPrimary) return;
-    if (e.target.closest('#pmove') || e.target.closest('#presize')) return;
+    if (e.target.closest('#pmove') || e.target.closest('#presize') || e.target.closest('#protate')) return;
     if (e.target.closest('#hudbot') || e.target.closest('.sheet')) return;
     clearTimeout(press && press.timer);
     press = {
-      id: e.pointerId, x: e.clientX, y: e.clientY,
-      r: panel.getBoundingClientRect(), armed: false, moved: false, cur: null,
+      id: e.pointerId, x: e.clientX, y: e.clientY, b: base(), hadFree: !!free,
+      armed: false, moved: false, cur: false,
       timer: setTimeout(() => {
         if (!press || press.moved) return;
         press.armed = true;
+        if (!free) free = { x: press.b.x, y: press.b.y, w: press.b.w, h: press.b.h, r: press.b.r };
         panel.classList.add('free');
         try { if (navigator.vibrate) navigator.vibrate(12); } catch (er) {}
       }, 420)
@@ -2037,17 +2067,18 @@ function exitPrompt() {
       return;
     }
     e.preventDefault(); e.stopPropagation();
-    const f = { x: press.r.left + dx, y: press.r.top + dy, w: press.r.width, h: press.r.height };
-    clampF(f);
-    press.cur = f;
-    paint(f);
+    free.x = press.b.x + dx; free.y = press.b.y + dy;
+    clampF(free);
+    press.cur = true;
+    paint();
   }, true);
   const up = e => {
     if (!press || e.pointerId !== press.id) return;
     clearTimeout(press.timer);
     if (press.armed) {
       e.preventDefault(); e.stopPropagation();
-      if (press.cur) write(press.cur);
+      if (press.cur) write();
+      else if (!press.hadFree) free = null;
       layout();
     }
     press = null;
