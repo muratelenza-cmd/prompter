@@ -162,6 +162,7 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
 /* yatay (telefon yan çevrilmiş): kamera sol ortada olduğu için metin kutusu da
    sol ortaya alınır; okuma çizgisi ekranın dikey ortasına gelir (göz mesafesi) */
 @media (orientation: landscape) and (max-height: 540px) {
+  #app { max-width: none; }
   #panel:not(.full) {
     left: calc(9px + var(--safe-l));
     right: auto;
