@@ -159,6 +159,34 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
 #panel.box #text .w{transition:color .12s ease}
 #panel.box #text .w.cur{color:#fff;text-shadow:none}
 
+/* yatay (telefon yan çevrilmiş): kamera sol ortada olduğu için metin kutusu da
+   sol ortaya alınır; okuma çizgisi ekranın dikey ortasına gelir (göz mesafesi) */
+@media (orientation: landscape) and (max-height: 540px) {
+  #panel:not(.full) {
+    left: calc(9px + var(--safe-l));
+    right: auto;
+    width: min(54vw, 460px);
+    top: 50%;
+    transform: translateY(-50%);
+    height: min(74vh, 300px);
+  }
+  #panel.box {
+    left: calc(9px + var(--safe-l));
+    width: min(var(--box-w), 46vw);
+    top: 50%;
+    height: min(64vh, 260px);
+  }
+  .micpill {
+    left: calc(16px + var(--safe-l));
+    top: calc(var(--safe-t) + 6px);
+  }
+  #scr-run.run-box .micpill {
+    left: calc(16px + var(--safe-l));
+    transform: none;
+    top: calc(var(--safe-t) + 6px);
+  }
+}
+
 #pclip{position:absolute;inset:0;overflow:hidden}
 #mirror{position:absolute;inset:0;transform-origin:center}
 #panel.mx #mirror{transform:scaleX(-1)}
@@ -963,7 +991,9 @@ function layout() {
   // (turuncu dolgusuyla birlikte) üst kenardan kesilmesin diye en az yarım satır + 2px
   // aşağıda tutulur; kutu bir satıra bile yetmiyorsa dikeyde ortalanır.
   const half = lh / 2 + 2;
-  let g = ph * (S.guideY / 100);
+  const land = window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
+  panel.style.setProperty('--guide-y', (land ? 50 : S.guideY) + '%');
+  let g = ph * ((land ? 50 : S.guideY) / 100);
   if (ph >= lh + 6) g = clamp(g, half, ph - half);
   else g = ph / 2;
   P.guidePx = g;
