@@ -177,15 +177,6 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
     top: 50%;
     height: min(64vh, 260px);
   }
-  .micpill {
-    left: calc(16px + var(--safe-l));
-    top: calc(var(--safe-t) + 6px);
-  }
-  #scr-run.run-box .micpill {
-    left: calc(16px + var(--safe-l));
-    transform: none;
-    top: calc(var(--safe-t) + 6px);
-  }
 }
 
 #pclip{position:absolute;inset:0;overflow:hidden}
@@ -280,8 +271,7 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
 .recbtn.on .dot{border-radius:3px;width:12px;height:12px;background:#ff3b30;animation:pulse 1.4s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
-.micpill{position:absolute;z-index:9;left:16px;
-  top:calc(max(0px, var(--safe-t) - 8px) + var(--panel-h) + 9px);
+.micpill{position:static;z-index:9;align-self:center;margin:0 auto;
   display:flex;align-items:center;gap:7px;height:26px;padding:0 11px;border-radius:20px;
   background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.09);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
@@ -289,10 +279,8 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
   cursor:pointer;max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:opacity .2s ease,color .2s ease}
 .micpill.off{opacity:0}
-/* dar kutuda durum balonu kutunun tam altında, ortada */
-#scr-run.run-box .micpill{left:50%;transform:translateX(-50%);
-  top:calc(var(--box-top) + var(--panel-h) + 8px);
-  height:24px;font-size:10.5px}
+/* dar kutuda durum balonu: alt kontrollerin içinde, KAYIT'ın altında */
+#scr-run.run-box .micpill{height:24px;font-size:10.5px}
 .micpill .lv{width:7px;height:7px;border-radius:50%;background:#5a6273;flex:none;
   transition:background .12s ease, transform .1s ease, box-shadow .12s ease}
 .micpill.live .lv{background:var(--ok);box-shadow:0 0 10px rgba(50,215,75,.8)}
@@ -508,9 +496,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
         <button class="ibtn" id="btn-flip" aria-label="Kamera çevir"><svg><use href="#i-flip"/></svg></button>
         <button class="ibtn" id="btn-settings-run" aria-label="Ayarlar"><svg><use href="#i-sliders"/></svg></button>
       </div>
+      <div class="micpill" id="micpill"><i class="lv"></i><span id="micstate">ses bekleniyor</span></div>
     </div>
-
-    <div class="micpill" id="micpill"><i class="lv"></i><span id="micstate">ses bekleniyor</span></div>
 
     <div id="cd"></div>
     <div id="toast"></div>
