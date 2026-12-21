@@ -231,6 +231,20 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
 #panel.g-none #guide{display:none}
 
 #tapzone{position:absolute;inset:0;z-index:6}
+/* kutuyu elle taşıma / boyutlandırma tutamaçları */
+#pmove{position:absolute;top:0;left:50%;transform:translateX(-50%);width:60px;height:20px;z-index:7;
+  display:grid;place-items:center;touch-action:none;cursor:grab}
+#pmove::after{content:"";width:36px;height:4px;border-radius:3px;background:rgba(255,255,255,.28);
+  transition:background .15s ease}
+#pmove:active::after{background:rgba(255,255,255,.65)}
+#presize{position:absolute;right:0;bottom:0;width:36px;height:36px;z-index:7;touch-action:none;
+  cursor:nwse-resize;display:grid;place-items:center}
+#presize::after{content:"";width:13px;height:13px;margin:0 6px 6px 0;
+  border-right:2px solid rgba(255,255,255,.32);border-bottom:2px solid rgba(255,255,255,.32);border-radius:0 0 5px 0;
+  transition:border-color .15s ease}
+#presize:active::after{border-color:rgba(255,255,255,.7)}
+#panel.free{outline:1px dashed rgba(255,255,255,.22);outline-offset:-1px}
+#panel.full #pmove,#panel.full #presize{display:none}
 
 /* ---------- HUD ---------- */
 .hudbot{position:absolute;left:0;right:0;bottom:0;z-index:10;
@@ -468,6 +482,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
         <div id="guide"><i class="gl"></i><i class="gr"></i></div>
       </div>
       <div id="tapzone"></div>
+      <div id="pmove" aria-label="Kutuyu taşı"></div>
+      <div id="presize" aria-label="Boyutlandır"></div>
     </div>
 
     <div class="hudbot" id="hudbot">
@@ -619,6 +635,7 @@ function applySettings() {
   const text = $('#text'); if (text) text.style.textAlign = box ? 'center' : S.align;
   const cam = $('#cam'); if (cam) cam.classList.toggle('mirror', !!S.previewMirror);
   if (typeof onSettingsChanged === 'function') onSettingsChanged();
+  if (window.applyFreePos) window.applyFreePos();
 }
 
 /* ----------------------------- kütüphane ----------------------------- */
@@ -1908,6 +1925,93 @@ function exitPrompt() {
     if (e.target.closest('#panel') || e.target.closest('#hudbot') || e.target.closest('.sheet')) return;
     showHUD();
   });
+})();
+
+/* ---------------------------------------------------------------- kutuyu taşı / boyutlandır */
+(function bindPanelFree() {
+  const panel = $('#panel'), grip = $('#pmove'), rz = $('#presize');
+  if (!panel || !grip || !rz) return;
+  const KEY = 'pmFree';
+  let st = null, lastTap = 0;
+
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  const write = f => { try { localStorage.setItem(KEY, JSON.stringify(f)); } catch (e) {} };
+
+  function clampF(f) {
+    const vw = innerWidth, vh = innerHeight;
+    f.w = Math.min(Math.max(140, f.w), vw - 8);
+    f.h = Math.min(Math.max(90, f.h), vh - 8);
+    f.x = Math.min(Math.max(f.x, Math.min(0, vw - f.w)), Math.max(0, vw - f.w));
+    f.y = Math.min(Math.max(f.y, Math.min(0, vh - f.h)), Math.max(0, vh - f.h));
+    return f;
+  }
+
+  function paint(f) {
+    panel.style.left = f.x + 'px';
+    panel.style.top = f.y + 'px';
+    panel.style.right = 'auto';
+    panel.style.transform = 'none';
+    panel.style.width = f.w + 'px';
+    panel.style.height = f.h + 'px';
+  }
+
+  function clear() {
+    ['left', 'top', 'right', 'width', 'height', 'transform'].forEach(k => panel.style.removeProperty(k));
+    panel.classList.remove('free');
+  }
+
+  function apply() {
+    const f = read();
+    if (!f || panel.classList.contains('full') || !$('#scr-run').classList.contains('on')) { clear(); return; }
+    clampF(f);
+    paint(f);
+    panel.classList.add('free');
+  }
+  window.applyFreePos = apply;
+
+  function start(e, mode) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const r = panel.getBoundingClientRect();
+    st = { mode, id: e.pointerId, sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height, cur: null };
+    try { (mode === 'move' ? grip : rz).setPointerCapture(e.pointerId); } catch (er) {}
+    panel.classList.add('free');
+    e.preventDefault(); e.stopPropagation();
+  }
+
+  function move(e) {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+    const f = st.mode === 'move'
+      ? { x: st.x + dx, y: st.y + dy, w: st.w, h: st.h }
+      : { x: st.x, y: st.y, w: st.w + dx, h: st.h + dy };
+    clampF(f);
+    st.cur = f;
+    paint(f);
+    e.preventDefault();
+  }
+
+  function end(e) {
+    if (!st || e.pointerId !== st.id) return;
+    const tap = !st.cur;
+    if (st.cur) write(st.cur);
+    st = null;
+    layout();
+    if (tap) {
+      const now = performance.now();
+      if (now - lastTap < 400) { try { localStorage.removeItem(KEY); } catch (er) {} clear(); layout(); }
+      lastTap = now;
+    }
+  }
+
+  grip.addEventListener('pointerdown', e => start(e, 'move'));
+  rz.addEventListener('pointerdown', e => start(e, 'resize'));
+  [grip, rz].forEach(el => {
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  });
+
+  window.addEventListener('resize', () => { if (panel.classList.contains('free')) apply(); });
 })();
 
 function updatePlayIcon() {
