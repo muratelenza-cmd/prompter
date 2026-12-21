@@ -1,0 +1,1970 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<meta name="theme-color" content="#05060a">
+<title>Prompter — Sesli Teleprompter</title>
+<style>
+/* ================= temel ================= */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  --bg:#07080b;
+  --panel:#12151b;
+  --line:rgba(255,255,255,.09);
+  --txt:#eef1f6;
+  --mut:#8a92a2;
+  --acc:#ff3b30;
+  --amber:#ffb43f;
+  --ok:#32d74b;
+
+  --fs:30px;
+  --lh:1.5;
+  --pad:22px;
+  --tc:#ffffff;
+  --panel-h:34vh;
+  --box-w:280px;
+  --box-top:max(2px, calc(var(--safe-t) - 12px));
+  --guide-y:32%;
+  --panel-bg:rgba(8,10,14,.60);
+  --panel-blur:22px;
+  --radius:26px;
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+.sprite{display:none}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+#app{position:relative;width:100%;height:100%;max-width:560px;margin:0 auto;overflow:hidden;background:var(--bg)}
+@media (min-width:700px){
+  body{background:#000}
+  #app{box-shadow:0 0 0 1px #1b1e25, 0 30px 90px rgba(0,0,0,.8)}
+}
+
+/* ================= ekranlar ================= */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:calc(var(--safe-t) + 10px) 16px calc(var(--safe-b) + 14px);
+  opacity:0;pointer-events:none;transform:translateY(10px);
+  transition:opacity .2s ease, transform .24s cubic-bezier(.22,.9,.28,1);
+  background:var(--bg);z-index:1}
+.screen.on{opacity:1;pointer-events:auto;transform:none;z-index:2}
+#scr-run{padding:0;background:#000}
+
+/* ================= üst bar ================= */
+.hdr{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+.brand{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.branddot{width:12px;height:12px;border-radius:50%;background:var(--acc);
+  box-shadow:0 0 0 4px rgba(255,59,48,.16),0 0 18px rgba(255,59,48,.55);flex:none}
+.brand h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.brand .sub{margin:2px 0 0;font-size:12px;color:var(--mut);letter-spacing:.01em}
+h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
+
+.ibtn{width:46px;height:46px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.07);color:var(--txt);display:grid;place-items:center;
+  transition:transform .12s ease, background .15s ease}
+.ibtn:active{transform:scale(.92);background:rgba(255,255,255,.14)}
+.ibtn.sm{width:42px;height:42px}
+.ibtn.danger{color:#ff6b62}
+
+/* ================= kütüphane ================= */
+.libbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;gap:8px;color:var(--mut);text-align:center;padding:30px}
+.emptyicon{width:44px;height:44px;stroke-width:1.4;opacity:.5;margin-bottom:6px}
+.empty p{margin:0;font-size:16px;font-weight:600;color:#c3cad6}
+.empty span{font-size:13.5px;max-width:250px;line-height:1.5}
+.list{display:flex;flex-direction:column;gap:11px}
+.card{background:linear-gradient(180deg,#15181f,#0f1116);border:1px solid var(--line);
+  border-radius:20px;padding:15px 15px 13px;display:flex;flex-direction:column;gap:12px}
+.card:active{background:#171b22}
+.card h3{margin:0;font-size:17px;font-weight:650;letter-spacing:-.015em;line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.card .meta i{width:3px;height:3px;border-radius:50%;background:#4b5261;display:inline-block}
+.card .row{display:flex;gap:8px}
+.card .row .btn{flex:1}
+.libfoot{padding-top:12px}
+
+/* ================= butonlar ================= */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:48px;padding:0 18px;border-radius:15px;border:1px solid transparent;
+  font-size:15.5px;font-weight:650;letter-spacing:-.01em;color:#fff;background:#1c2028;
+  transition:transform .12s ease, filter .15s ease}
+.btn:active{transform:scale(.97);filter:brightness(1.15)}
+.btn.primary{background:var(--acc);color:#fff;box-shadow:0 8px 22px rgba(255,59,48,.28)}
+.btn.primary svg{stroke-width:2.2}
+.btn.ghost{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.1)}
+.btn.text{background:transparent;color:var(--mut);font-weight:600}
+.btn.big{height:58px;border-radius:18px;font-size:17px;width:100%}
+.chipbtn{height:34px;padding:0 13px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:#cfd6e2;font-size:12.5px;font-weight:600}
+
+/* ================= editör ================= */
+.titlein{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--txt);
+  font-size:17px;font-weight:650;letter-spacing:-.015em;font-family:inherit;padding:0 2px}
+.titlein::placeholder{color:#5d6575}
+.edbody{flex:1;min-height:0;display:flex;margin:2px 0 0}
+#ed-text{flex:1;width:100%;resize:none;border:0;outline:0;background:transparent;color:#e8ecf3;
+  font-size:17px;line-height:1.6;font-family:inherit;padding:10px 2px;letter-spacing:-.005em;
+  -webkit-user-select:text;user-select:text}
+#ed-text::placeholder{color:#4e5666}
+.edfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 12px}
+.stats{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+
+/* ================= PROMPTER ================= */
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:0}
+#cam.mirror{transform:scaleX(-1)}
+.camoff{position:absolute;inset:0;display:grid;place-items:center;background:#0a0c10;z-index:1;
+  transition:opacity .25s ease}
+.camoff.hide{opacity:0;pointer-events:none}
+.camoffin{display:flex;flex-direction:column;align-items:center;gap:10px;color:#6b7383;text-align:center;padding:30px}
+.bigicon{width:46px;height:46px;stroke-width:1.3;opacity:.6}
+.camoffin p{margin:0;font-size:13.5px;line-height:1.5;max-width:260px}
+
+#panel{position:absolute;left:9px;right:9px;top:max(0px, calc(var(--safe-t) - 8px));height:var(--panel-h);
+  border-radius:var(--radius);overflow:hidden;z-index:4;
+  background:var(--panel-bg);
+  -webkit-backdrop-filter:blur(var(--panel-blur)) saturate(1.4);
+  backdrop-filter:blur(var(--panel-blur)) saturate(1.4);
+  border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.07)}
+#panel.full{left:0;right:0;top:0;height:100%;border-radius:0;border:0;
+  background:#000;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+#panel.full #pclip{background:#000}
+/* dar kutu: kamera altında ortalanmış küçük kutu */
+#panel.box{left:50%;right:auto;transform:translateX(-50%);
+  width:min(var(--box-w), calc(100% - 24px));
+  top:var(--box-top);
+  height:var(--panel-h);
+  border-radius:16px;
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 12px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08)}
+#panel.box .veil.vtop{height:34%;background:linear-gradient(to top,rgba(0,0,0,0) 0%,rgba(0,0,0,.42) 60%,rgba(0,0,0,.62) 100%)}
+#panel.box .veil.vbot{height:22%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.36) 60%,rgba(0,0,0,.6) 100%)}
+#panel.box #text{font-weight:650;letter-spacing:-.012em}
+#panel.box #guide i{display:none}
+#panel.box #guide::after{left:14px;right:14px}
+#panel.box #text .w{transition:color .12s ease}
+#panel.box #text .w.cur{color:var(--amber);text-shadow:0 0 18px rgba(255,180,63,.55)}
+
+#pclip{position:absolute;inset:0;overflow:hidden}
+#mirror{position:absolute;inset:0;transform-origin:center}
+#panel.mx #mirror{transform:scaleX(-1)}
+#scroller{position:absolute;top:0;left:0;width:100%;will-change:transform}
+#text{padding:0 var(--pad);font-size:var(--fs);line-height:var(--lh);font-weight:600;
+  letter-spacing:-.008em;color:var(--tc);text-align:left;
+  text-rendering:optimizeSpeed;-webkit-font-smoothing:antialiased}
+#text p{margin:0 0 .55em}
+#text p:last-child{margin-bottom:0}
+#text .w{transition:color .14s ease,background-color .14s ease,box-shadow .14s ease,text-shadow .14s ease}
+#text .w.far{color:rgba(255,255,255,.27);text-shadow:none}
+#text .w.done{color:rgba(255,255,255,.34);text-shadow:none}
+#text .w.cur{color:var(--amber);text-shadow:0 0 22px rgba(255,180,63,.45)}
+#text .w.cur.done{color:var(--amber)}
+/* kelime takibi (wm): tek bir ışık yanar — söylenen kelime; sonraki kelimeye geçince
+   öncekinin ışığı söner (soluk "okundu" haline döner), sıradaki kelime turuncu yanar */
+#panel.wm #text .w{transition:color .1s ease,box-shadow .12s ease}
+#panel.wm #text .w.far{color:rgba(255,255,255,.25)}
+#panel.wm #text .w.cur{color:#1c1304;background-color:#ffc14d;border-radius:.3em;
+  padding:.02em .24em;margin:-.02em -.24em;text-shadow:none;
+  box-shadow:0 0 18px rgba(255,170,50,.7),0 0 0 1px rgba(255,220,150,.55),
+    inset 0 1px 0 rgba(255,255,255,.45)}
+
+.veil{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+.veil.vtop{top:0;height:var(--guide-y);
+  background:linear-gradient(to top,rgba(0,0,0,0) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,.82) 100%)}
+.veil.vbot{bottom:0;height:26%;
+  background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.55) 60%,rgba(0,0,0,.85) 100%)}
+#panel.full .veil.vtop{background:linear-gradient(to top,rgba(0,0,0,0) 0%,rgba(0,0,0,.75) 60%,#000 100%)}
+
+#guide{position:absolute;left:0;right:0;top:var(--guide-px, var(--guide-y));height:0;z-index:3;pointer-events:none;
+  display:none}
+#guide i{position:absolute;top:-1px;height:2px;width:14px;border-radius:2px;
+  background:var(--amber);opacity:.9}
+#guide i.gl{left:8px}
+#guide i.gr{right:8px}
+#panel.g-line #guide{display:block}
+#panel.g-line #guide::after{content:"";position:absolute;left:22px;right:22px;top:0;height:1px;
+  background:linear-gradient(90deg,rgba(255,180,63,0),rgba(255,180,63,.45),rgba(255,180,63,0))}
+#panel.g-band #guide{display:block}
+#panel.g-band #guide::after{content:"";position:absolute;left:0;right:0;top:-.75em;height:1.5em;
+  background:linear-gradient(90deg,rgba(255,180,63,.06),rgba(255,180,63,.13),rgba(255,180,63,.06));
+  border-top:1px solid rgba(255,180,63,.22);border-bottom:1px solid rgba(255,180,63,.22)}
+#panel.g-none #guide{display:none}
+
+#tapzone{position:absolute;inset:0;z-index:6}
+
+/* ---------- HUD ---------- */
+.hudbot{position:absolute;left:0;right:0;bottom:0;z-index:10;
+  padding:16px 14px calc(var(--safe-b) + 12px);
+  display:flex;flex-direction:column;gap:10px;
+  background:linear-gradient(to top,rgba(0,0,0,.82) 20%,rgba(0,0,0,.35) 65%,rgba(0,0,0,0));
+  transition:opacity .25s ease, transform .25s ease}
+.hudbot.hide{opacity:0;transform:translateY(18px);pointer-events:none}
+.hudrow{display:flex;align-items:center;gap:10px}
+.speedrow{gap:8px}
+.hudspacer{flex:1}
+.spd{display:flex;align-items:baseline;gap:4px;min-width:74px;justify-content:center}
+.spd b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.spd small{font-size:10.5px;color:var(--mut);font-weight:600}
+.hudbot .ibtn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+
+.recbtn{flex:1;height:52px;border-radius:16px;border:0;display:flex;align-items:center;
+  justify-content:center;gap:9px;background:var(--acc);color:#fff;
+  font-size:15px;font-weight:750;letter-spacing:.06em;
+  box-shadow:0 8px 26px rgba(255,59,48,.35);transition:transform .12s ease,background .2s}
+.recbtn:active{transform:scale(.975)}
+.recbtn .dot{width:11px;height:11px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.recbtn.on{background:#1d2028;color:#ff6b62;box-shadow:0 8px 26px rgba(0,0,0,.4);
+  border:1px solid rgba(255,107,98,.35)}
+.recbtn.on .dot{border-radius:3px;width:12px;height:12px;background:#ff3b30;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+.micpill{position:absolute;z-index:9;left:16px;
+  top:calc(max(0px, var(--safe-t) - 8px) + var(--panel-h) + 9px);
+  display:flex;align-items:center;gap:7px;height:26px;padding:0 11px;border-radius:20px;
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.09);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  font-size:11px;font-weight:600;color:#c7cede;letter-spacing:.01em;
+  cursor:pointer;max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .2s ease,color .2s ease}
+.micpill.off{opacity:0}
+/* dar kutuda durum balonu kutunun tam altında, ortada */
+#scr-run.run-box .micpill{left:50%;transform:translateX(-50%);
+  top:calc(var(--box-top) + var(--panel-h) + 8px);
+  height:24px;font-size:10.5px}
+.micpill .lv{width:7px;height:7px;border-radius:50%;background:#5a6273;flex:none;
+  transition:background .12s ease, transform .1s ease, box-shadow .12s ease}
+.micpill.live .lv{background:var(--ok);box-shadow:0 0 10px rgba(50,215,75,.8)}
+.micpill.hot .lv{background:var(--amber);box-shadow:0 0 12px rgba(255,180,63,.9)}
+.micpill.hot{color:#ffd79a}
+.micpill.err .lv{background:#ff6b62;box-shadow:0 0 10px rgba(255,107,98,.8)}
+.micpill.err{color:#ffb4ae;border-color:rgba(255,107,98,.35)}
+
+/* ---------- geri sayım ---------- */
+#cd{position:absolute;inset:0;z-index:30;display:none;place-items:center;background:rgba(0,0,0,.35)}
+#cd.on{display:grid}
+#cd span{font-size:120px;font-weight:800;color:#fff;letter-spacing:-.04em;
+  text-shadow:0 10px 60px rgba(0,0,0,.6);animation:cdpop .9s ease}
+@keyframes cdpop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1.06);opacity:1}
+  70%{transform:scale(1);opacity:1}100%{transform:scale(1.18);opacity:0}}
+
+/* ---------- toast ---------- */
+#toast{position:absolute;left:50%;bottom:calc(var(--safe-b) + 130px);z-index:40;
+  transform:translate(-50%,12px);opacity:0;pointer-events:none;
+  max-width:min(86%,380px);padding:11px 16px;border-radius:14px;
+  background:rgba(20,23,30,.94);border:1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  font-size:13px;line-height:1.45;text-align:center;color:#e7ebf3;
+  transition:opacity .2s ease,transform .2s ease}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ================= sheet ================= */
+.sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;
+  pointer-events:none;opacity:0;transition:opacity .22s ease}
+.sheet.open{pointer-events:auto;opacity:1}
+.sheetbg{position:absolute;inset:0;background:rgba(0,0,0,.55);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.sheetpanel{position:relative;width:100%;max-width:560px;margin:0 auto;
+  max-height:88vh;display:flex;flex-direction:column;
+  background:#12151b;border-radius:26px 26px 0 0;
+  border-top:1px solid rgba(255,255,255,.1);
+  padding:8px 0 calc(var(--safe-b) + 12px);
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.22,.9,.28,1)}
+.sheet.open .sheetpanel{transform:none}
+.sheetgrab{width:38px;height:4px;border-radius:3px;background:#39404d;margin:2px auto 10px;flex:none}
+.sheethead{display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px 10px;flex:none}
+.sheetbody{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 18px 10px}
+
+.srow{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+.srow:last-child{border-bottom:0}
+.shead{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:#6f7787;padding:16px 0 4px}
+.slabel{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.slabel span{font-size:14.5px;font-weight:550;letter-spacing:-.01em}
+.slabel b{font-size:13px;font-weight:650;color:var(--amber);font-variant-numeric:tabular-nums}
+.snote{font-size:11.5px;color:#6f7787;line-height:1.45;margin-top:7px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:4px;
+  background:linear-gradient(90deg,rgba(255,180,63,.85) var(--fill,40%),rgba(255,255,255,.13) var(--fill,40%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10.5px;
+  border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);border:0}
+
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.05);color:#c9d0dc;font-size:13.5px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:7px;transition:all .15s}
+.seg button.on{background:rgba(255,180,63,.16);border-color:rgba(255,180,63,.55);color:#ffd08a}
+.sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.3)}
+
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;
+  border-bottom:1px solid rgba(255,255,255,.055)}
+.swrow:last-child{border-bottom:0}
+.swrow .txt{font-size:14.5px;font-weight:550}
+.swrow .txt small{display:block;font-size:11.5px;color:#6f7787;font-weight:500;margin-top:2px;line-height:1.4}
+.toggle{width:50px;height:30px;border-radius:16px;background:rgba(255,255,255,.14);
+  position:relative;flex:none;transition:background .18s ease}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:#fff;transition:transform .18s cubic-bezier(.3,1.4,.5,1);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.toggle.on{background:var(--ok)}
+.toggle.on::after{transform:translateX(20px)}
+
+/* ---------- kayıt sonucu ---------- */
+.savetop{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 18px 14px;text-align:center}
+.okbadge{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(50,215,75,.16);border:1px solid rgba(50,215,75,.45);color:var(--ok);margin-bottom:4px}
+.okbadge svg{width:26px;height:26px;stroke-width:2.4}
+.savetop p{margin:0;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+#savevid{width:100%;max-height:38vh;border-radius:16px;background:#000;margin:0 0 14px;
+  display:block;object-fit:contain}
+.saveacts{display:flex;flex-direction:column;gap:9px;padding:0 18px}
+
+/* ================= masaüstü / tam ekran ================= */
+/* Sadece fareli (bilgisayar) ekranlarda: prompter ekranı tüm pencereyi kaplar */
+@media (hover:hover) and (pointer:fine){
+  #scr-run{position:fixed;inset:0;z-index:55}
+  #scr-run #text{max-width:920px;margin:0 auto}
+  .hudbot{padding-left:max(14px,calc(50% - 290px));padding-right:max(14px,calc(50% - 290px))}
+  .micpill{left:max(16px,calc(50% - 272px))}
+  #cd{position:fixed;inset:0}
+}
+
+</style>
+</head>
+<body>
+
+<!-- ================= ikonlar ================= -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.8 7l1 12.2h8.4l1-12.2"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.1"/><circle cx="15" cy="12" r="2.1"/><circle cx="8" cy="17" r="2.1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2l10.5 6.8L8 18.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="2.6"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3.5 8.5h3l1.6-2.2h7.8l1.6 2.2h3v11h-17z"/><circle cx="12" cy="13.4" r="3.4"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 12.7-5.4L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.5 12a7.5 7.5 0 0 1-12.7 5.4L4.5 15"/><path d="M4.5 19.5V15H9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.8l4.4 4.4L19 7.6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.5m0 0l4.2-4.2M12 14.5L7.8 10.3M5 19h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0l3.6 3.6M12 4L8.4 7.6"/><path d="M5 13v6.5h14V13"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l.9-4.2L16.2 4.5l3.3 3.3L8.2 19.1z"/><path d="M14.4 6.3l3.3 3.3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.6V12l3 1.8"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></symbol>
+  <symbol id="i-fs" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+  <symbol id="i-fs-exit" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></symbol>
+</svg>
+
+<div id="app">
+
+  <!-- ================= KÜTÜPHANE ================= -->
+  <section class="screen on" id="scr-lib">
+    <header class="hdr">
+      <div class="brand">
+        <span class="branddot"></span>
+        <div>
+          <h1>Prompter</h1>
+          <p class="sub">ses takipli teleprompter</p>
+        </div>
+      </div>
+      <button class="ibtn" id="btn-settings-lib" aria-label="Ayarlar"><svg><use href="#i-sliders"/></svg></button>
+    </header>
+
+    <div class="libbody">
+      <div class="empty" id="lib-empty">
+        <svg class="emptyicon"><use href="#i-text"/></svg>
+        <p>Henüz metin yok</p>
+        <span>Aşağıdaki düğmeyle ilk metnini ekle.</span>
+      </div>
+      <div class="list" id="lib-list"></div>
+    </div>
+
+    <div class="libfoot">
+      <button class="btn primary" id="btn-new"><svg><use href="#i-plus"/></svg> Yeni metin</button>
+    </div>
+  </section>
+
+  <!-- ================= EDİTÖR ================= -->
+  <section class="screen" id="scr-edit">
+    <header class="hdr">
+      <button class="ibtn" id="btn-back" aria-label="Geri"><svg><use href="#i-back"/></svg></button>
+      <input id="ed-title" class="titlein" placeholder="Başlık" maxlength="80" autocomplete="off">
+      <button class="ibtn danger" id="btn-del" aria-label="Sil"><svg><use href="#i-trash"/></svg></button>
+    </header>
+
+    <div class="edbody">
+      <textarea id="ed-text" placeholder="Metnini buraya yapıştır…" spellcheck="false" autocapitalize="sentences"></textarea>
+    </div>
+
+    <div class="edfoot">
+      <div class="stats" id="ed-stat">0 kelime · ~0:00</div>
+      <button class="chipbtn" id="btn-clean">Metni temizle</button>
+    </div>
+
+    <button class="btn primary big" id="btn-go"><svg><use href="#i-cam"/></svg> Kamerayla başla</button>
+  </section>
+
+  <!-- ================= PROMPTER ================= -->
+  <section class="screen" id="scr-run">
+    <video id="cam" playsinline autoplay muted></video>
+
+    <div class="camoff" id="camoff">
+      <div class="camoffin">
+        <svg class="bigicon"><use href="#i-cam"/></svg>
+        <p id="camoff-txt">Kamera bekleniyor…</p>
+      </div>
+    </div>
+
+    <div id="panel">
+      <div id="pclip">
+        <div id="mirror">
+          <div id="scroller"><div id="text"></div></div>
+        </div>
+        <div class="veil vtop"></div>
+        <div class="veil vbot"></div>
+        <div id="guide"><i class="gl"></i><i class="gr"></i></div>
+      </div>
+      <div id="tapzone"></div>
+    </div>
+
+    <div class="hudbot" id="hudbot">
+      <div class="hudrow speedrow">
+        <button class="ibtn sm" id="btn-slow" aria-label="Yavaşlat"><svg><use href="#i-minus"/></svg></button>
+        <div class="spd"><b id="speedval">22</b><small>px/sn</small></div>
+        <button class="ibtn sm" id="btn-fast" aria-label="Hızlandır"><svg><use href="#i-plus"/></svg></button>
+        <div class="hudspacer"></div>
+        <button class="ibtn sm" id="btn-fs" aria-label="Tam ekran"><svg id="fs-icon"><use href="#i-fs"/></svg></button>
+        <button class="ibtn sm" id="btn-exit" aria-label="Çık"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="hudrow">
+        <button class="ibtn" id="btn-prova" aria-label="Prova"><svg id="prova-icon"><use href="#i-play"/></svg></button>
+        <button id="btn-rec" class="recbtn"><span class="dot"></span><span class="lbl">KAYIT</span></button>
+        <button class="ibtn" id="btn-flip" aria-label="Kamera çevir"><svg><use href="#i-flip"/></svg></button>
+        <button class="ibtn" id="btn-settings-run" aria-label="Ayarlar"><svg><use href="#i-sliders"/></svg></button>
+      </div>
+    </div>
+
+    <div class="micpill" id="micpill"><i class="lv"></i><span id="micstate">ses bekleniyor</span></div>
+
+    <div id="cd"></div>
+    <div id="toast"></div>
+  </section>
+
+  <!-- ================= AYARLAR ================= -->
+  <div class="sheet" id="sheet">
+    <div class="sheetbg" data-close="sheet"></div>
+    <div class="sheetpanel">
+      <div class="sheetgrab"></div>
+      <div class="sheethead">
+        <h2>Ayarlar</h2>
+        <button class="ibtn" id="btn-sheet-close" aria-label="Kapat"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheetbody" id="sheetbody"></div>
+    </div>
+  </div>
+
+  <!-- ================= KAYIT SONUCU ================= -->
+  <div class="sheet" id="save">
+    <div class="sheetbg" data-close="save"></div>
+    <div class="sheetpanel">
+      <div class="sheetgrab"></div>
+      <div class="savetop">
+        <div class="okbadge"><svg><use href="#i-check"/></svg></div>
+        <h2>Kayıt tamam</h2>
+        <p id="saveinfo">—</p>
+      </div>
+      <video id="savevid" playsinline controls></video>
+      <div class="saveacts">
+        <button class="btn primary" id="btn-save-share"><svg><use href="#i-share"/></svg> Galeriye kaydet</button>
+        <button class="btn ghost" id="btn-save-dl"><svg><use href="#i-download"/></svg> Dosya olarak indir</button>
+        <button class="btn text" id="btn-save-close">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   Prompter — app.js
+   depolama · ekran yönlendirme · kütüphane · editör · ayarlar
+   ===================================================================== */
+'use strict';
+
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+function wordCount(t) { return (String(t).trim().match(/\S+/g) || []).length; }
+
+/* ----------------------------- depolama ----------------------------- */
+const LS_KEY = 'tp.v1';
+const DEFAULTS = {
+  fs: 18, lh: 1.25, pad: 12, color: '#ffffff', align: 'left',
+  panelMode: 'box', panelH: 34, boxH: 72, boxW: 280, guideY: 24, guide: 'line', dim: 60,
+  facing: 'user', previewMirror: true, micRaw: false, recQuality: 8, countdown: 3,
+  mode: 'words', lang: 'tr-TR', ahead: 3, speed: 22, sens: 10, hold: 500,
+  wake: true, hudHide: true, autoFS: true
+};
+
+let DB = { scripts: [], settings: {}, lastId: null };
+let S = { ...DEFAULTS };
+
+function loadDB() {
+  try { const raw = localStorage.getItem(LS_KEY); if (raw) DB = Object.assign(DB, JSON.parse(raw)); } catch (e) {}
+  DB.scripts = Array.isArray(DB.scripts) ? DB.scripts : [];
+  S = Object.assign({}, DEFAULTS, DB.settings || {});
+  // v4 -> v5: kutu ve yazı biraz daha küçüldü, daha çok satır görünüyor, kamera altına daha yakın
+  if (DB.v !== 5) {
+    S.panelMode = DEFAULTS.panelMode; S.boxH = DEFAULTS.boxH; S.boxW = DEFAULTS.boxW;
+    S.guideY = DEFAULTS.guideY; S.fs = DEFAULTS.fs; S.lh = DEFAULTS.lh; S.pad = DEFAULTS.pad;
+    S.mode = DEFAULTS.mode; S.lang = DEFAULTS.lang;
+    DB.v = 5; DB.settings = S; saveDB();
+  }
+  // v5 -> v6: takip yalnızca kelimeye duyarlı; kayıtlı "ses seviyesi" seçimi kelime takibine çevrilir
+  if (DB.v !== 6) {
+    S.mode = 'words';
+    DB.v = 6; DB.settings = S; saveDB();
+  }
+  DB.settings = S;
+}
+let _sv = 0;
+function saveSoon() { clearTimeout(_sv); _sv = setTimeout(saveDB, 200); }
+function saveDB() { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) {} }
+
+/* ----------------------------- yönlendirme ----------------------------- */
+let curScreen = 'scr-lib';
+function showScreen(id) {
+  curScreen = id;
+  $$('.screen').forEach(el => el.classList.toggle('on', el.id === id));
+}
+function toast(msg, ms = 2600) {
+  const el = $('#toast'); if (!el) return;
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('on'), ms);
+}
+
+/* ----------------------------- ayarları uygula ----------------------------- */
+function applySettings() {
+  const r = document.documentElement.style;
+  const box = S.panelMode === 'box';
+  r.setProperty('--fs', S.fs + 'px');
+  r.setProperty('--lh', String(S.lh));
+  r.setProperty('--pad', S.pad + 'px');
+  r.setProperty('--tc', S.color);
+  r.setProperty('--panel-h', box ? S.boxH + 'px' : S.panelH + 'vh');
+  r.setProperty('--box-w', S.boxW + 'px');
+  r.setProperty('--guide-y', S.guideY + '%');
+  r.setProperty('--panel-bg', 'rgba(8,10,14,' + (S.dim / 100).toFixed(2) + ')');
+  const panel = $('#panel');
+  if (panel) {
+    panel.classList.toggle('box', box);
+    panel.classList.toggle('full', S.panelMode === 'full');
+    panel.classList.remove('g-none', 'g-line', 'g-band');
+    panel.classList.add('g-' + S.guide);
+    panel.classList.toggle('mx', !!S.mirrorX);
+  }
+  const run = $('#scr-run'); if (run) run.classList.toggle('run-box', box);
+  const text = $('#text'); if (text) text.style.textAlign = box ? 'center' : S.align;
+  const cam = $('#cam'); if (cam) cam.classList.toggle('mirror', !!S.previewMirror);
+  if (typeof onSettingsChanged === 'function') onSettingsChanged();
+}
+
+/* ----------------------------- kütüphane ----------------------------- */
+function estDuration(text) { return wordCount(text) / 150 * 60; }
+
+function renderLib() {
+  const list = $('#lib-list');
+  const empty = $('#lib-empty');
+  const items = DB.scripts.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  list.innerHTML = '';
+  empty.style.display = items.length ? 'none' : 'flex';
+  for (const sc of items) {
+    const wc = wordCount(sc.text);
+    const el = document.createElement('div');
+    el.className = 'card'; el.dataset.id = sc.id;
+    el.innerHTML =
+      '<div><h3>' + esc(sc.title || 'Adsız metin') + '</h3>' +
+      '<div class="meta"><span>' + wc + ' kelime</span><i></i><span>~' + fmtTime(estDuration(sc.text)) + '</span>' +
+      '</div></div>' +
+      '<div class="row">' +
+        '<button class="btn primary" data-act="run"><svg><use href="#i-cam"/></svg> Kamerayla başla</button>' +
+        '<button class="btn ghost" data-act="edit" style="flex:0 0 48px;padding:0" aria-label="Düzenle"><svg><use href="#i-edit"/></svg></button>' +
+      '</div>';
+    list.appendChild(el);
+  }
+}
+
+$('#lib-list').addEventListener('click', e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const id = card.dataset.id;
+  const act = e.target.closest('[data-act]');
+  if (act && act.dataset.act === 'edit') { openEditor(id); return; }
+  if (act && act.dataset.act === 'run') { startPrompt(id); return; }
+});
+
+/* ----------------------------- editör ----------------------------- */
+let editing = null;
+
+function openEditor(id) {
+  editing = DB.scripts.find(s => s.id === id) || null;
+  if (!editing) {
+    editing = { id: uid(), title: '', text: '', pos: 0, updated: Date.now() };
+    DB.scripts.unshift(editing);
+    saveSoon();
+  }
+  $('#ed-title').value = editing.title || '';
+  $('#ed-text').value = editing.text || '';
+  updateStat();
+  showScreen('scr-edit');
+  if (!editing.text) setTimeout(() => { try { $('#ed-text').focus(); } catch (e) {} }, 350);
+}
+
+function updateStat() {
+  const t = $('#ed-text').value;
+  const wc = wordCount(t);
+  $('#ed-stat').textContent = wc + ' kelime · ~' + fmtTime(estDuration(t)) + ' okuma';
+}
+
+$('#ed-title').addEventListener('input', () => {
+  if (!editing) return;
+  editing.title = $('#ed-title').value; editing.updated = Date.now(); saveSoon();
+});
+$('#ed-text').addEventListener('input', () => {
+  if (!editing) return;
+  editing.text = $('#ed-text').value; editing.updated = Date.now(); saveSoon(); updateStat();
+});
+
+$('#btn-new').addEventListener('click', () => openEditor(null));
+
+$('#btn-back').addEventListener('click', () => {
+  if (editing) {
+    editing.title = $('#ed-title').value.trim();
+    editing.text = $('#ed-text').value.trim();
+    if (!editing.text && !editing.title) DB.scripts = DB.scripts.filter(s => s.id !== editing.id);
+  }
+  saveDB(); editing = null; renderLib(); showScreen('scr-lib');
+});
+
+$('#btn-del').addEventListener('click', () => {
+  if (!editing) return;
+  if (!confirm('“' + (editing.title || 'Adsız metin') + '” silinsin mi?')) return;
+  DB.scripts = DB.scripts.filter(s => s.id !== editing.id);
+  saveDB(); editing = null; renderLib(); showScreen('scr-lib');
+});
+
+$('#btn-clean').addEventListener('click', () => {
+  const ta = $('#ed-text');
+  let t = ta.value;
+  t = t.replace(/\r\n?/g, '\n')
+       .replace(/[\u200B-\u200D\uFEFF]/g, '')
+       .replace(/\*\*|__|`|~~/g, '')
+       .replace(/^#{1,6}\s*/gm, '')
+       .replace(/^\s*\d{1,2}:\d{2}(:\d{2})?([,.]\d+)?\s*(-->.*)?$/gm, '')
+       .replace(/^\s*\[[^\]]{1,40}\]\s*$/gm, '')
+       .replace(/[ \t]+\n/g, '\n')
+       .replace(/\n{3,}/g, '\n\n')
+       .replace(/[ \t]{2,}/g, ' ')
+       .trim();
+  ta.value = t; ta.dispatchEvent(new Event('input'));
+  toast('Metin temizlendi');
+});
+
+$('#btn-go').addEventListener('click', () => {
+  if (!editing) return;
+  editing.title = $('#ed-title').value.trim();
+  editing.text = $('#ed-text').value.trim();
+  if (!editing.text) { toast('Önce bir metin yaz veya yapıştır'); return; }
+  if (!editing.title) { editing.title = 'Adsız metin'; $('#ed-title').value = editing.title; }
+  editing.updated = Date.now();
+  saveDB();
+  startPrompt(editing.id);
+});
+
+/* ----------------------------- ayarlar sayfası ----------------------------- */
+const SHEET_CFG = [
+  { head: 'Yazı' },
+  { range: 'fs', label: 'Yazı boyutu', min: 8, max: 96, step: 1, fmt: v => v + ' px' },
+  { range: 'lh', label: 'Satır aralığı', min: 1, max: 2.05, step: 0.05, fmt: v => v.toFixed(2) },
+  { range: 'pad', label: 'Yan boşluk', min: 4, max: 44, step: 1, fmt: v => v + ' px' },
+  { seg: 'color', label: 'Yazı rengi', swatch: true, opts: [['#ffffff', 'Beyaz'], ['#ffb43f', 'Amber'], ['#d8ff5e', 'Lime'], ['#7fd3ff', 'Mavi']] },
+  { seg: 'align', label: 'Hizalama', opts: [['left', 'Sol'], ['center', 'Orta']] },
+
+  { head: 'Metin kutusu' },
+  { seg: 'panelMode', label: 'Yerleşim', opts: [['box', 'Kamera altı (dar)'], ['compact', 'Geniş kutu'], ['full', 'Tam ekran']],
+    note: '“Kamera altı (dar)” metni ortalanmış küçük bir kutuda, kameranın hemen altında gösterir.' },
+  { range: 'boxW', label: 'Dar kutu genişliği', min: 120, max: 560, step: 4, fmt: v => v + ' px',
+    note: 'İstediğin kadar daraltabilirsin: 120 px’e kadar iner.' },
+  { range: 'boxH', label: 'Dar kutu yüksekliği', min: 28, max: 240, step: 2, fmt: v => v + ' px',
+    note: '28 px’e kadar küçülebilir; küçüldükçe daha az satır görünür.' },
+  { range: 'panelH', label: 'Geniş kutu yüksekliği', min: 22, max: 62, step: 1, fmt: v => v + ' vh' },
+  { range: 'guideY', label: 'Kamera mesafesi (okuma çizgisi)', min: 10, max: 60, step: 1, fmt: v => v + ' %',
+    note: 'Küçük değer metni kameraya daha yakın tutar. Kameranın hemen altından okumak için 12–30 arası idealdir.' },
+  { seg: 'guide', label: 'Kılavuz', opts: [['none', 'Yok'], ['line', 'Çizgi'], ['band', 'Bant']] },
+  { range: 'dim', label: 'Kutu koyuluğu', min: 0, max: 95, step: 5, fmt: v => v + ' %' },
+
+  { head: 'Kamera & kayıt' },
+  { seg: 'facing', label: 'Kamera', opts: [['user', 'Ön'], ['environment', 'Arka']] },
+  { toggle: 'previewMirror', label: 'Önizlemeyi aynala', note: 'Sadece ekrandaki görüntü aynalanır; kayıt normal yönde olur.' },
+  { toggle: 'micRaw', label: 'Ham mikrofon', note: 'Otomatik kazanç ve gürültü bastırmayı kapatır; ses takibi daha kararlı olur.' },
+  { seg: 'recQuality', label: 'Kayıt kalitesi', opts: [[4, '4 Mbps'], [8, '8 Mbps'], [14, '14 Mbps']] },
+  { seg: 'countdown', label: 'Geri sayım', opts: [[0, 'Yok'], [3, '3 sn'], [5, '5 sn']] },
+
+  { head: 'Ses takibi' },
+  { seg: 'mode', label: 'Takip', opts: [['words', 'Kelime takibi'], ['level', 'Ses seviyesi'], ['off', 'Kapalı']],
+    note: 'Kelime takibi: yalnızca metindeki kelimeyi doğru söyleyince ilerler; başka seslere (elbise, nefes, gürültü) tepki vermez. Tanıma çalışmazsa metin akmaz; alttaki balona dokunup yeniden deneyebilirsin. "Ses seviyesi" yalnızca sen seçersen sesle akıtır.' },
+  { seg: 'lang', label: 'Konuşma dili', opts: [['tr-TR', 'Türkçe'], ['en-US', 'İngilizce']] },
+  { range: 'ahead', label: 'Önümdeki parlak kelime', min: 0, max: 8, step: 1, fmt: v => v + ' kelime',
+    note: 'Işıklı kelimeden sonra parlak görünen kelime sayısı (varsayılan 3). Daha sonrakiler sönük görünür.' },
+  { range: 'speed', label: 'Hız', min: 4, max: 120, step: 1, fmt: v => v + ' px/sn' },
+  { range: 'sens', label: 'Hassasiyet', min: 4, max: 24, step: 1, fmt: v => v + ' dB' },
+  { range: 'hold', label: 'Duraklama toleransı', min: 150, max: 1400, step: 50, fmt: v => v + ' ms' },
+
+  { head: 'Ekran' },
+  { toggle: 'autoFS', label: 'Başlarken tam ekran', note: '“Kamerayla başla”ya dokununca tarayıcı çubukları kaybolur, arayüz tüm ekranı kaplar.' },
+  { toggle: 'wake', label: 'Ekranı açık tut' },
+  { toggle: 'hudHide', label: 'Kontrolleri gizle', note: 'Dokununca geri gelir.' }
+];
+
+const sheetRefs = {};
+
+function buildSheet() {
+  const body = $('#sheetbody');
+  body.innerHTML = '';
+  for (const it of SHEET_CFG) {
+    if (it.head) {
+      const h = document.createElement('div'); h.className = 'shead'; h.textContent = it.head;
+      body.appendChild(h); continue;
+    }
+    if (it.range) {
+      const row = document.createElement('div'); row.className = 'srow';
+      row.innerHTML = '<div class="slabel"><span>' + esc(it.label) + '</span><b></b></div>' +
+        '<input type="range" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '">';
+      const inp = row.querySelector('input'), lab = row.querySelector('b');
+      const paint = () => {
+        const v = +S[it.range];
+        lab.textContent = it.fmt(v);
+        inp.value = v;
+        inp.style.setProperty('--fill', ((v - it.min) / (it.max - it.min) * 100) + '%');
+      };
+      inp.addEventListener('input', () => {
+        S[it.range] = +inp.value; applySettings(); saveSoon(); paint();
+      });
+      sheetRefs[it.range] = paint; paint();
+      body.appendChild(row);
+    } else if (it.seg) {
+      const row = document.createElement('div'); row.className = 'srow';
+      row.innerHTML = '<div class="slabel"><span>' + esc(it.label) + '</span></div>';
+      const seg = document.createElement('div'); seg.className = 'seg';
+      for (const [val, text] of it.opts) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.v = String(val);
+        if (it.swatch) b.innerHTML = '<i class="sw" style="background:' + val + '"></i>' + esc(text);
+        else b.textContent = text;
+        b.addEventListener('click', () => {
+          S[it.seg] = typeof S[it.seg] === 'number' ? +val : val;
+          applySettings(); saveSoon(); paint();
+        });
+        seg.appendChild(b);
+      }
+      const paint = () => {
+        $$('button', seg).forEach(b => b.classList.toggle('on', b.dataset.v === String(S[it.seg])));
+      };
+      sheetRefs[it.seg] = paint; paint();
+      row.appendChild(seg);
+      if (it.note) { const n = document.createElement('div'); n.className = 'snote'; n.textContent = it.note; row.appendChild(n); }
+      body.appendChild(row);
+    } else if (it.toggle) {
+      const row = document.createElement('div'); row.className = 'swrow';
+      row.innerHTML = '<div class="txt">' + esc(it.label) + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</div>' +
+        '<div class="toggle"></div>';
+      const tg = row.querySelector('.toggle');
+      const paint = () => tg.classList.toggle('on', !!S[it.toggle]);
+      tg.addEventListener('click', () => { S[it.toggle] = !S[it.toggle]; applySettings(); saveSoon(); paint(); });
+      sheetRefs[it.toggle] = paint; paint();
+      body.appendChild(row);
+    }
+  }
+}
+
+function syncSheet() { Object.values(sheetRefs).forEach(fn => { try { fn(); } catch (e) {} }); }
+
+function openSheet(id) { $('#' + id).classList.add('open'); if (id === 'sheet') syncSheet(); }
+function closeSheet(id) { $('#' + id).classList.remove('open'); }
+
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-close]');
+  if (c) closeSheet(c.dataset.close);
+});
+$('#btn-sheet-close').addEventListener('click', () => closeSheet('sheet'));
+$('#btn-settings-lib').addEventListener('click', () => openSheet('sheet'));
+$('#btn-settings-run').addEventListener('click', () => openSheet('sheet'));
+
+/* ----------------------------- tam ekran ----------------------------- */
+const IS_IOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+
+function enterFullscreen() {
+  if (fsElement()) return true;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) {
+    try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); return true; } catch (e) {}
+  }
+  // iPhone Safari: eleman tam ekranı yok → Ana Ekrana Ekle yönlendirmesi
+  if (IS_IOS && !navigator.standalone) {
+    try {
+      if (!sessionStorage.getItem('tp.fsHint')) {
+        sessionStorage.setItem('tp.fsHint', '1');
+        toast('Tam ekran için: Paylaş → Ana Ekrana Ekle', 4200);
+      }
+    } catch (e) {}
+  }
+  return false;
+}
+function exitFullscreen() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if (ex && fsElement()) { try { ex.call(document); } catch (e) {} }
+}
+function toggleFullscreen() {
+  if (fsElement()) exitFullscreen(); else enterFullscreen();
+  setTimeout(updateFsIcon, 80);
+}
+function updateFsIcon() {
+  const u = $('#fs-icon use');
+  if (u) u.setAttribute('href', fsElement() ? '#i-fs-exit' : '#i-fs');
+}
+document.addEventListener('fullscreenchange', updateFsIcon);
+document.addEventListener('webkitfullscreenchange', updateFsIcon);
+
+/* ----------------------------- başlat ----------------------------- */
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => { if (e.target.closest('#scr-run')) e.preventDefault(); }, { passive: false });
+
+function seedIfEmpty() {
+  if (DB.scripts.length) return;
+  DB.scripts.push({
+    id: uid(), title: 'Nasıl çalışır?', pos: 0, updated: Date.now(),
+    text: 'Merhaba. Bu, sesli teleprompter. Kayda bastığım anda ön kamera kaydetmeye başlar ve metin, ben konuştukça akar.\n\n' +
+          'Konuşmayı bıraktığımda yazı olduğu yerde bekler. Böylece ne hızlı ne yavaş; hep benim tempomla gider.\n\n' +
+          'Metin kutusu, ön kameranın hemen altında durur. Gözüm lensin yanında kalır, kayıtta doğal bir bakış olur.\n\n' +
+          'Hızı alttaki artı ve eksi düğmeleriyle ayarlayabilirim. Kılavuz çizgisi, okumam gereken satırı gösterir.\n\n' +
+          'Kaydı bitirmek için alttaki kırmızı düğmeye tekrar dokunmam yeterli. İyi çekimler.'
+  });
+  saveDB();
+}
+
+function boot() {
+  loadDB();
+  seedIfEmpty();
+  buildSheet();
+  applySettings();
+  renderLib();
+  showScreen('scr-lib');
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+
+</script>
+<script>
+/* =====================================================================
+   Prompter — prompter.js
+   kamera · kayıt · ses takibi · kaydırma motoru
+   ===================================================================== */
+'use strict';
+
+const P = {
+  id: null, script: null,
+  words: [], els: [], centers: [], n: 0,
+  pos: 0, maxPos: 0, playing: false, speed: 22, curSpeed: 0,
+  guidePx: 0, panelPx: 0,
+  speaking: false, lastVoice: 0, levels: [], floor: -60,
+  idx: -1, hlWord: -1, sttNext: 0, viewNext: 0, viewAcc: 0, wordTarget: -1, norm: [], farFrom: 0,
+  stream: null, micStream: null, ac: null, analyser: null, buf: null,
+  rec: null, chunks: [], recording: false, recT0: 0, mime: '',
+  dragging: false, raf: 0, lastT: 0, tick: 0,
+  camReady: false, facing: 'user',
+  lastBlob: null, lastFile: null
+};
+
+/* ---------------------------------------------------------------- metin */
+function buildText() {
+  const el = $('#text');
+  el.innerHTML = '';
+  P.els = []; P.words = [];
+  const frag = document.createDocumentFragment();
+  const paras = String(P.script.text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  for (const para of paras) {
+    const p = document.createElement('p');
+    const ws = para.split(/\s+/).filter(Boolean);
+    for (const w of ws) {
+      const sp = document.createElement('span');
+      sp.className = 'w';
+      sp.textContent = w;
+      p.appendChild(sp);
+      p.appendChild(document.createTextNode(' '));
+      P.els.push(sp);
+      P.words.push(w);
+    }
+    frag.appendChild(p);
+  }
+  el.appendChild(frag);
+  P.n = P.els.length;
+  P.norm = P.words.map(normWord);
+  P.farFrom = P.n;   // başlangıçta "uzak/sönük" kelime yok
+}
+
+function measure() {
+  P.centers = P.els.map(el => el.offsetTop + el.offsetHeight / 2);
+  P.maxPos = Math.max(0, (P.centers[P.n - 1] || 0) - P.guidePx);
+  // aynı hizadaki kelimeleri "satır" olarak grupla (aktif satır vurgusu için)
+  P.lines = [];
+  for (let i = 0; i < P.n; i++) {
+    const c = P.centers[i];
+    const last = P.lines[P.lines.length - 1];
+    if (last && Math.abs(last.c - c) < 1) last.to = i;
+    else P.lines.push({ c, from: i, to: i });
+  }
+}
+
+function layout() {
+  const panel = $('#panel'), text = $('#text');
+  if (!panel || !text) return;
+  const ph = panel.clientHeight || window.innerHeight * 0.34;
+  P.panelPx = ph;
+  // ilk satırın TAM ORTASI kılavuz çizgisine gelsin diye yarım satır yukarıdan başlat
+  const lh = parseFloat(getComputedStyle(text).lineHeight) || (S.fs * S.lh);
+  P.lh = lh;
+  // kılavuz konumu: kullanıcının seçtiği yüzde; ama kutu küçüldüğünde ışıklı kelime
+  // (turuncu dolgusuyla birlikte) üst kenardan kesilmesin diye en az yarım satır + 2px
+  // aşağıda tutulur; kutu bir satıra bile yetmiyorsa dikeyde ortalanır.
+  const half = lh / 2 + 2;
+  let g = ph * (S.guideY / 100);
+  if (ph >= lh + 6) g = clamp(g, half, ph - half);
+  else g = ph / 2;
+  P.guidePx = g;
+  panel.style.setProperty('--guide-px', g.toFixed(1) + 'px');   // kılavuz çizgisi de aynı hizada kalsın
+  text.style.paddingTop = Math.max(0, P.guidePx - lh / 2) + 'px';
+  text.style.paddingBottom = ph + 'px';
+  measure();
+  P.pos = clamp(P.pos, 0, P.maxPos);
+  render();
+}
+
+/* ---------------------------------------------------------------- çizim */
+function render() {
+  const sc = $('#scroller');
+  if (sc) sc.style.transform = 'translate3d(0,' + (-P.pos).toFixed(1) + 'px,0)';
+
+  const em = effMode();
+  const panel = $('#panel');
+  if (panel) {
+    const wm = em === 'words';
+    if (panel.classList.contains('wm') !== wm) panel.classList.toggle('wm', wm);
+  }
+  // kelime takibi: sıradaki kelime tek başına yanar; öncekilerin ışığı söner
+  if (em === 'words') { setWord(Math.min(Math.round(P.viewNext), P.n)); return; }
+
+  const y = P.pos + P.guidePx;
+  const L = P.lines;
+  if (!L || !L.length) return;
+
+  // kılavuz çizgisine en yakın satırı bul
+  let lo = 0, hi = L.length - 1, near = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (L[mid].c <= y) { near = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  if (near + 1 < L.length && Math.abs(L[near + 1].c - y) < Math.abs(L[near].c - y)) near++;
+  setLine(near);
+}
+
+// kılavuz çizgisine en yakın kelime (elle kaydırdıktan sonra takibi oradan sürdürmek için)
+function nearestWordIdx() {
+  if (!P.n) return 0;
+  const y = P.pos + P.guidePx;
+  let lo = 0, hi = P.n - 1, idx = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (P.centers[mid] <= y) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  if (idx + 1 < P.n && Math.abs(P.centers[idx + 1] - y) < Math.abs(P.centers[idx] - y)) idx++;
+  return idx;
+}
+
+function setDoneTo(want) {
+  const n = P.n;
+  want = Math.max(-1, Math.min(n - 1, want));
+  if (want > P.doneTo) for (let i = P.doneTo + 1; i <= want; i++) P.els[i].classList.add('done');
+  else if (want < P.doneTo) for (let i = want + 1; i <= P.doneTo; i++) P.els[i].classList.remove('done');
+  P.doneTo = want;
+}
+
+// i numaralı kelimeden itibaren tüm kelimeler "uzak" (sönük): farFrom..n-1 sönük,
+// öncesi normal parlaklıkta. Söylenen kelimenin önündeki birkaç kelime parlak kalır.
+function setFarFrom(from) {
+  const n = P.n; from = Math.max(0, Math.min(n, from));
+  const old = P.farFrom;
+  if (from < old) for (let j = from; j < old; j++) P.els[j].classList.add('far');
+  else if (from > old) for (let j = old; j < from; j++) P.els[j].classList.remove('far');
+  P.farFrom = from;
+}
+
+function setLine(li) {
+  if (P.hlWord >= 0) { if (P.els[P.hlWord]) P.els[P.hlWord].classList.remove('cur'); P.hlWord = -1; }
+  setFarFrom(P.n);
+  if (li === P.lineIdx) return;
+  const L = P.lines;
+  const prev = P.lineIdx >= 0 ? L[P.lineIdx] : null;
+  const ln = L[li];
+  if (prev) for (let i = prev.from; i <= prev.to; i++) P.els[i].classList.remove('cur');
+  for (let i = ln.from; i <= ln.to; i++) P.els[i].classList.add('cur');
+
+  // aktif satırdan öncekiler "okunmuş" (soluk)
+  setDoneTo(ln.from - 1);
+
+  P.lineIdx = li;
+  if (li !== P.idx) P.idx = ln.from;
+}
+
+// kelime takibi vurgusu: yalnızca i numaralı kelime yanar (turuncu ışık), öncekiler soluk
+// ("okundu"), ışıktan sonraki `ahead` (varsayılan 3) kelime parlak, daha sonrakiler sönük
+// ("uzak") görünür. i === P.n ise metin bitmiştir (hiçbiri yanmaz, hepsi soluk).
+function setWord(i) {
+  if (P.lineIdx >= 0) {
+    const ln = P.lines[P.lineIdx];
+    if (ln) for (let k = ln.from; k <= ln.to; k++) P.els[k].classList.remove('cur');
+    P.lineIdx = -1;
+  }
+  const n = P.n;
+  i = Math.max(-1, Math.min(n, i));
+  const av = S.ahead == null ? 3 : +S.ahead;
+  const ahead = Math.max(0, isFinite(av) ? Math.floor(av) : 3);
+  const ff = i < n ? Math.min(n, i + 1 + ahead) : n;
+  if (i === P.hlWord && ff === P.farFrom) return;
+  if (i !== P.hlWord) {
+    if (P.hlWord >= 0 && P.els[P.hlWord]) P.els[P.hlWord].classList.remove('cur');
+    P.hlWord = i;
+    if (i >= 0 && i < n && P.els[i]) P.els[i].classList.add('cur');
+    setDoneTo(i - 1);
+    if (i >= 0 && i < n) P.idx = i;
+  }
+  setFarFrom(ff);
+}
+
+/* ---------------------------------------------------------------- döngü */
+function startLoop() {
+  if (P.raf) return;
+  P.lastT = 0;
+  P.raf = requestAnimationFrame(loop);
+}
+
+function loop(t) {
+  P.raf = requestAnimationFrame(loop);
+  const dt = P.lastT ? Math.min(0.05, (t - P.lastT) / 1000) : 0.016;
+  P.lastT = t;
+
+  if (P.analyser) analyse();
+  if (P.playing && !P.dragging) advance(dt);
+  render();
+  if (P.recording) updateRecLabel();
+}
+
+function advance(dt) {
+  const mode = effMode();
+  if (mode === 'off') {
+    P.pos += S.speed * dt;
+  } else if (mode === 'words') {
+    // ışık, tanımanın söylediği kelimeye doğru kelime kelime yürür: STT bir cümleyi birden
+    // gönderse bile ışık 10 kelime zıplamaz, saniyede en çok 8 kelime hızıyla akarak yetişir
+    if (P.viewNext < P.sttNext) {
+      P.viewAcc += dt * 8;
+      while (P.viewNext < P.sttNext && P.viewAcc >= 1) { P.viewNext++; P.viewAcc -= 1; }
+    } else if (P.viewNext > P.sttNext) {
+      P.viewNext = P.sttNext; P.viewAcc = 0;
+    } else {
+      P.viewAcc = 0;
+    }
+    P.wordTarget = Math.min(P.viewNext, P.n - 1);
+    // kelime takibi: sıradaki (yanan) kelime okuma çizgisine doğru akar
+    if (P.wordTarget >= 0 && P.n) {
+      const ti = Math.max(0, Math.min(P.n - 1, P.wordTarget));
+      const tp = clamp(P.centers[ti] - P.guidePx, 0, P.maxPos);
+      const d = tp - P.pos;
+      if (Math.abs(d) < 0.3) P.pos = tp;
+      else {
+        const step = d * (1 - Math.exp(-dt * 11));
+        // kelime atlamada bile metin gözden kaçmayacak hızda kaysın (satır yüksekliğinin ~5 katı/sn)
+        const mx = Math.max(60, (P.lh || 22) * 5) * dt;
+        P.pos += clamp(step, -mx, mx);
+      }
+    }
+  } else {
+    const target = P.speaking ? S.speed : 0;
+    const k = target > P.curSpeed ? 1 - Math.exp(-dt * 10) : 1 - Math.exp(-dt * 4.5);
+    P.curSpeed += (target - P.curSpeed) * k;
+    if (Math.abs(P.curSpeed) < 0.4) P.curSpeed = 0;
+    P.pos += P.curSpeed * dt;
+  }
+  if (P.pos >= P.maxPos) { P.pos = P.maxPos; P.curSpeed = 0; }
+  if (P.pos < 0) { P.pos = 0; P.curSpeed = 0; }
+}
+
+/* ---------------------------------------------------------------- ses */
+function analyse() {
+  P.analyser.getFloatTimeDomainData(P.buf);
+  const b = P.buf;
+  let sum = 0;
+  for (let i = 0; i < b.length; i++) sum += b[i] * b[i];
+  const rms = Math.sqrt(sum / b.length);
+  const db = 20 * Math.log10(Math.max(rms, 1e-7));
+
+  P.levels.push(db);
+  if (P.levels.length > 90) P.levels.shift();
+  if (++P.tick % 10 === 0) {
+    const sorted = P.levels.slice().sort((a, c) => a - c);
+    P.floor = sorted[Math.floor(sorted.length * 0.25)];
+  }
+
+  const thr = Math.max(P.floor + S.sens, -56);
+  const now = performance.now();
+  if (db > thr) {
+    P.lastVoice = now;
+    P.speaking = true;
+  } else if (P.speaking && db < thr - 3 && now - P.lastVoice > S.hold) {
+    P.speaking = false;
+  }
+
+  const pill = $('#micpill');
+  if (pill) {
+    const em = effMode();
+    const lvl = clamp((db - P.floor) / 26, 0, 1);
+    // ses göstergesi yalnızca sesle akıtan modda yansın; kelime takibinde elbise hışırtısı
+    // "konuşuyor" gibi görünmesin
+    const hot = P.speaking && em === 'level';
+    const err = em === 'words' && (STT.failed || !STT.Ctor);
+    pill.classList.toggle('hot', hot);
+    pill.classList.toggle('err', err);
+    pill.classList.toggle('live', !hot && !err && em !== 'off');
+    const lv = pill.querySelector('.lv');
+    if (lv) lv.style.transform = 'scale(' + (1 + (em === 'level' ? lvl * 0.9 : 0)).toFixed(2) + ')';
+    const st = $('#micstate');
+    if (st) {
+      let tx;
+      if (em === 'off') tx = 'takip kapalı';
+      else if (em === 'words') {
+        if (!STT.Ctor) tx = 'kelime tanıma desteklenmiyor';
+        else if (STT.failed) tx = 'kelime tanıma yok · dokun, yeniden dene';
+        else tx = STT.listening ? 'kelime takibi · dinliyorum' : 'kelime takibi hazır';
+      } else tx = 'ses seviyesi · ' + (P.speaking ? 'konuşuyor' : 'dinliyor');
+      if (st.textContent !== tx) st.textContent = tx;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- kelime takibi (Web Speech API) */
+const STT = {
+  Ctor: window.SpeechRecognition || window.webkitSpeechRecognition || null,
+  rec: null, want: false, listening: false, started: false, failed: false,
+  finCount: 0, committed: 0, baseCommitted: 0, finTexts: [], finMarks: [],
+  hardFail: '', hold: false,
+  voiceMs: 0, t0: 0, gotRes: false, quickEnds: 0, lastErr: '',
+  mode: '', lang: '', restartT: 0, startTimer: 0, netFails: 0
+};
+
+// takip modu: kelime takibi yalnızca kelimeye duyarlıdır; tanıma çalışmasa bile kendiliğinden
+// ses seviyesi moduna GEÇMEZ (rastgele seslerle metin akmaz). "Ses seviyesi" yalnızca elle seçilir.
+function effMode() {
+  return S.mode;
+}
+
+// karşılaştırma için sadeleştir: küçük harf, Türkçe karakterler ASCII, noktalama yok
+function normWord(s) {
+  return String(s).toLowerCase()
+    .replace(/[âàáä]/g, 'a').replace(/[îïíì]/g, 'i').replace(/[ûùúü]/g, 'u').replace(/[ôöóò]/g, 'o')
+    .replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = new Array(n + 1), cur = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const c = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + c);
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+
+// iki kelime ne kadar aynı? (1 = aynı; konuşma tanıma çekim farklarını tolere eder)
+function wsim(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))) return 0.86;
+  const m = Math.max(a.length, b.length), d = lev(a, b);
+  if (m >= 5 && d <= 1) return 0.8;
+  if (m >= 7 && d <= 2) return 0.72;
+  return 0;
+}
+
+function splitNorm(transcript) {
+  const ws = String(transcript || '').trim().split(/\s+/);
+  const out = [];
+  for (const w of ws) { const n = normWord(w); if (n) out.push(n); }
+  return out;
+}
+
+// Söylenen kelimeleri metinde ileriye doğru arar; eşleşen kelimelerin bir sonrasını döndürür.
+//  - tam eşleşme: kısa kelimelerde (≤3 harf) en fazla 2, uzun kelimelerde en fazla 3 kelime ileri
+//    → söylenen ışıklı kelime her zaman tam 1 adım ilerler; tek kelimede 8-10 kelime atlama olmaz
+//  - yaklaşık eşleşme (çekim farkı / yanlış duyma) yalnızca sıradaki 2 kelimede aranır
+//  - eşleşmeyen kelimeler (dolgu, öksürük, tanıma hatası) yok sayılır, ışık yerinde bekler
+function advanceIdx(from, words) {
+  const N = P.n, L = P.norm;
+  let pos = Math.max(0, Math.min(N, from));
+  for (const h of words) {
+    if (!h) continue;
+    const look = h.length <= 3 ? 2 : 3;
+    const end = Math.min(N, pos + look + 1);
+    let found = -1;
+    for (let j = pos; j < end; j++) {
+      if (L[j] === h) { found = j; break; }
+    }
+    if (found < 0) {
+      let best = 0;
+      const near = Math.min(N, pos + 2);
+      for (let j = pos; j < near; j++) {
+        const s = wsim(h, L[j]);
+        if (s > best) { best = s; found = j; }
+      }
+    }
+    if (found >= 0) pos = found + 1;
+  }
+  return pos;
+}
+
+// Işık, metinden 3 kelimeden fazla kopmuşsa (kullanıcı atladı, geri sayımda konuşuldu, tanıma
+// birkaç kelimeyi kaçırdı) ışığı başa kilitlemek yerine konuşulan cümleyi ileride ara.
+// Yalnızca en az 2 kelimelik bir öbek metinde art arda bulunursa kabul edilir → tek kelime
+// yüzünden yanlış yere atlama olmaz. Dönüş: eşleşen son kelimenin bir sonrası (yoksa -1).
+function resyncIdx(from, words) {
+  const N = P.n, L = P.norm;
+  if (!words || words.length < 2 || from >= N - 1) return -1;
+  let best = -1, bestScore = 0;
+  const W = Math.min(40, N - from - 1);
+  for (let k = 1; k <= W; k++) {
+    let p = from + k, matched = 0, gap = 0;
+    for (const h of words) {
+      if (!h) continue;
+      const look = h.length <= 3 ? 2 : 3;
+      const end = Math.min(N, p + look + 1);
+      let found = -1;
+      for (let j = p; j < end; j++) { if (L[j] === h) { found = j; break; } }
+      if (found < 0) {
+        let bs = 0;
+        for (let j = p; j < Math.min(N, p + 2); j++) { const s = wsim(h, L[j]); if (s > bs) { bs = s; found = j; } }
+      }
+      if (found >= 0) { gap += found - p; matched++; p = found + 1; }
+      else gap += 1;
+    }
+    if (matched < 2) continue;
+    const score = matched * 10 - gap * 1.5;
+    if (score > bestScore) { bestScore = score; best = p; }
+  }
+  return best;
+}
+
+// İki katmanlı takip (araştırılan sistemlerin çekirdeği):
+//  1) KESİN (final) sonuçlar → committed ilerler, bir daha geri gelmez.
+//  2) GEÇİCİ (interim) sonuçlar → her sonuç olayında committed'den baştan hesaplanır;
+//     ışık anında sıradaki kelimeye kayar, sonuç düzeltilirse kendiliğinden düzelir.
+function onSTTResult(e) {
+  const st = STT, N = P.n;
+  if (!N) return;
+  const res = (e && e.results) || [];
+  if (st.hold) {
+    // geri sayım sırasında duyulanlar sayılmasın; yalnızca "işlenmiş final" diye işaretlenip atlanır
+    let h = st.finCount;
+    while (h < res.length && res[h] && res[h].isFinal) {
+      st.finTexts.push(String((res[h][0] && res[h][0].transcript) || ''));
+      st.finMarks.push(st.committed);
+      h++;
+    }
+    st.finCount = h;
+    return;
+  }
+  st.netFails = 0;
+  st.gotRes = true; st.voiceMs = 0; st.quickEnds = 0;
+
+  // 1) daha önce işlediğimiz finaller sonuç dizisinde hâlâ aynı mı?
+  //    - bazı tarayıcılar kümülatif vermez, dizi sıfırlanır → ışıklı kelimeden sürdür
+  //    - tanıma metni sonradan revize edebilir → revize edilen yerden yeniden işle
+  //    (aksi hâlde eski finaller yeni sanılıp ışık birkaç kelime ileri zıplayabilir)
+  if (st.finCount > 0) {
+    let k = 0, gone = false;
+    while (k < st.finCount) {
+      const r = res[k];
+      if (!r || !r.isFinal) { gone = true; break; }
+      const txt = String((r[0] && r[0].transcript) || '');
+      if (txt !== st.finTexts[k]) break;
+      k++;
+    }
+    if (k < st.finCount) {
+      st.finCount = k;
+      st.finTexts.length = k; st.finMarks.length = k;
+      if (k === 0) {
+        // dizi sıfırlanmış ya da ilk final tamamen değişmiş (kümülatif olmayan tarayıcı):
+        // metni başa sarmak yerine ışıklı kelimeden sürdür
+        st.committed = Math.max(0, Math.min(N, P.sttNext));
+      } else {
+        // yalnızca k. final revize edilmiş: k'dan öncesi geçerli, k'dan itibaren yeniden işle
+        st.committed = st.finMarks[k - 1];
+      }
+    }
+  }
+
+  // 2) henüz işlenmemiş final sonuçlar → committed ilerler
+  let i = st.finCount;
+  while (i < res.length && res[i] && res[i].isFinal) {
+    const txt = String((res[i][0] && res[i][0].transcript) || '');
+    const fw = splitNorm(txt);
+    if (fw.length) {
+      const adv = advanceIdx(st.committed, fw);
+      if (adv > st.committed) st.committed = adv;
+      else { const rs = resyncIdx(st.committed, fw); if (rs > st.committed) st.committed = rs; }
+    }
+    st.finTexts.push(txt);
+    st.finMarks.push(st.committed);
+    i++;
+  }
+  st.finCount = i;
+
+  // 3) geçici (interim) kuyruk — her olayda committed'den baştan hesaplanır
+  const intWords = [];
+  for (let k = st.finCount; k < res.length; k++) {
+    if (res[k] && !res[k].isFinal) intWords.push(...splitNorm(res[k][0] && res[k][0].transcript));
+  }
+  let shown = advanceIdx(st.committed, intWords);
+  if (shown === st.committed && intWords.length >= 2) {
+    const rs = resyncIdx(st.committed, intWords);
+    if (rs > shown) shown = rs;
+  }
+
+  if (shown !== P.sttNext) {
+    P.sttNext = shown;
+    if (shown < P.viewNext) { P.viewNext = shown; P.viewAcc = 0; }   // interim düzeltmesi: anında geri dön
+  }
+}
+
+function startSTT() {
+  if (S.mode !== 'words' || STT.failed) return;
+  if (!STT.Ctor) { failSTT('destek yok'); return; }
+  STT.want = true;
+  if (STT.rec) return;
+
+  STT.mode = S.mode; STT.lang = S.lang;
+  // yeni oturum: sıradaki beklenen kelimeden devam (elle kaydırma / mola sonrası kaldığı yer)
+  STT.finCount = 0;
+  STT.committed = Math.max(0, Math.min(P.n, P.sttNext));
+  STT.baseCommitted = STT.committed;
+  STT.finTexts = []; STT.finMarks = [];
+  STT.started = false; STT.hardFail = '';
+  STT.gotRes = false; STT.t0 = performance.now();
+
+  let rec;
+  try { rec = new STT.Ctor(); } catch (e) { failSTT(String(e && e.message || e)); return; }
+  rec.lang = S.lang || 'tr-TR';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+
+  STT.rec = rec;
+  rec.onstart = () => {
+    if (STT.rec !== rec) return;
+    STT.listening = true; STT.started = true;
+  };
+  rec.onresult = e => { if (STT.rec === rec) onSTTResult(e); };
+  rec.onerror = e => {
+    if (STT.rec !== rec) return;
+    const er = (e && e.error) || '';
+    if (er === 'no-speech' || er === 'aborted') return;
+    STT.hardFail = er || 'hata';
+    if (er === 'network') STT.netFails++;
+  };
+  rec.onend = () => {
+    if (STT.rec !== rec) return;
+    STT.rec = null; STT.listening = false;
+    if (STT.hardFail) {
+      const er = STT.hardFail; STT.hardFail = '';
+      // ağ hatası bir kez olabilir; art arda iki kez olursa seviye moduna geç
+      if (er === 'network' && STT.netFails < 2 && STT.want) { scheduleSTTRestart(600); return; }
+      failSTT(er);
+      return;
+    }
+    // tanıma başlar başlamaz hiç sonuç vermeden kapanıyorsa (mikrofon çakışması vb.)
+    // birkaç kez üst üste olursa tanıma çalışmıyor demektir: açıkça bildir, metin akmasın
+    const quick = !STT.gotRes && performance.now() - STT.t0 < 1800;
+    STT.quickEnds = quick ? STT.quickEnds + 1 : 0;
+    if (STT.quickEnds >= 5) { STT.quickEnds = 0; failSTT('başlatılamadı'); return; }
+    // tarayıcı tanımayı kendiliğinden kapatır (sessizlik vb.) → çalarken yeniden başlat
+    if (STT.want) scheduleSTTRestart(quick ? 900 : 160);
+  };
+
+  try { rec.start(); }
+  catch (e) {
+    const m = String(e && e.message || e);
+    if (!/already started|InvalidState/i.test(m)) { STT.rec = null; failSTT(m); return; }
+  }
+
+  clearTimeout(STT.startTimer);
+  STT.startTimer = setTimeout(() => {
+    if (STT.want && STT.rec === rec && !STT.started) { STT.rec = null; STT.listening = false; try { rec.abort(); } catch (e) {} failSTT('başlamadı'); }
+  }, 5000);
+}
+
+function scheduleSTTRestart(ms) {
+  clearTimeout(STT.restartT);
+  STT.restartT = setTimeout(() => {
+    if (STT.want && !STT.rec && S.mode === 'words' && !STT.failed) startSTT();
+  }, ms);
+}
+
+function stopSTT() {
+  STT.want = false; STT.hold = false; STT.voiceMs = 0;
+  clearTimeout(STT.restartT); clearTimeout(STT.startTimer);
+  const r = STT.rec;
+  STT.rec = null; STT.listening = false;
+  if (r) {
+    r.onstart = r.onresult = r.onerror = r.onend = null;
+    try { r.abort(); } catch (e) {}
+  }
+}
+
+function resetSTT() {
+  stopSTT();
+  STT.failed = false; STT.netFails = 0; STT.finCount = 0; STT.lastErr = '';
+  STT.quickEnds = 0; STT.gotRes = false; STT.voiceMs = 0;
+  STT.finTexts = []; STT.finMarks = [];
+  STT.committed = Math.max(0, Math.min(P.n, P.sttNext));
+  STT.baseCommitted = STT.committed;
+  STT.mode = S.mode; STT.lang = S.lang;
+}
+
+function failSTT(reason) {
+  STT.failed = true; STT.want = false; STT.lastErr = String(reason || '');
+  clearTimeout(STT.restartT); clearTimeout(STT.startTimer);
+  const r = STT.rec;
+  STT.rec = null; STT.listening = false;
+  if (r) {
+    r.onstart = r.onresult = r.onerror = r.onend = null;
+    try { r.abort(); } catch (e) {}
+  }
+  // ÖNEMLİ: ses seviyesi moduna otomatik geçilmez; rastgele seslerle metin akmaz.
+  // Kullanıcı isterse Ayarlar → Takip'ten "Ses seviyesi"ni kendisi seçer.
+  console.warn('Kelime tanima calismiyor:', reason);
+  if (typeof curScreen !== 'undefined' && curScreen === 'scr-run') {
+    toast(STT.Ctor
+      ? 'Kelime tanıma çalışmıyor (' + reason + '). Metin akmaz; balona dokunup yeniden dene.'
+      : 'Tarayıcı kelime tanımayı desteklemiyor. Ayarlar → Takip: “Ses seviyesi” seçilebilir.', 4800);
+  }
+}
+
+// tanımayı sıfırdan yeniden başlat (balona dokununca / oynat'a basınca)
+function retrySTT() {
+  stopSTT();
+  STT.failed = false; STT.netFails = 0; STT.lastErr = '';
+  STT.finCount = 0; STT.finTexts = []; STT.finMarks = [];
+  STT.committed = Math.max(0, Math.min(P.n, P.sttNext));
+  STT.baseCommitted = STT.committed;
+  STT.quickEnds = 0; STT.gotRes = false; STT.voiceMs = 0;
+  STT.mode = S.mode; STT.lang = S.lang;
+  if (S.mode === 'words' && P.playing && curScreen === 'scr-run') startSTT();
+}
+
+// oynatma durumu: kelime takibini de başlat/durdur
+function setPlaying(v) {
+  P.playing = !!v;
+  if (P.playing) {
+    if (effMode() === 'words') {
+      if (STT.failed) { STT.failed = false; STT.netFails = 0; STT.lastErr = ''; STT.quickEnds = 0; }
+      if (!STT.rec) startSTT();
+    }
+  } else {
+    stopSTT();
+  }
+  updatePlayIcon();
+}
+
+async function openCamera() {
+  closeCamera();
+  const audio = S.micRaw
+    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+
+  let stream = null;
+  const tries = [
+    { video: { facingMode: { ideal: S.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio },
+    { video: { facingMode: S.facing }, audio },
+    { video: true, audio }
+  ];
+  let lastErr = null;
+  for (const c of tries) {
+    try { stream = await navigator.mediaDevices.getUserMedia(c); break; }
+    catch (e) { lastErr = e; }
+  }
+
+  if (!stream) {
+    // video yoksa en azından mikrofonla prova
+    try {
+      P.micStream = await navigator.mediaDevices.getUserMedia({ audio });
+      stream = P.micStream;
+    } catch (e) {
+      $('#camoff-txt').textContent = 'Kamera açılamadı. Mikrofon ve kamera iznini kontrol et (Ayarlar → Safari → Kamera).';
+      $('#micstate').textContent = 'mikrofon yok';
+      $('#micpill').classList.remove('live', 'hot');
+      toast('Kamera/mikrofon izni yok');
+      return;
+    }
+  }
+
+  P.stream = stream;
+  P.facing = S.facing;
+
+  const v = $('#cam');
+  const hasVideo = stream.getVideoTracks().length > 0;
+  if (hasVideo) {
+    v.srcObject = stream;
+    v.muted = true;
+    v.classList.toggle('mirror', !!S.previewMirror);
+    try { await v.play(); } catch (e) {}
+    $('#camoff').classList.add('hide');
+    P.camReady = true;
+  } else {
+    $('#camoff-txt').textContent = 'Kamera yok — sadece ses takibi çalışıyor.';
+    P.camReady = false;
+  }
+
+  if (stream.getAudioTracks().length) {
+    try {
+      if (!P.ac) P.ac = new (window.AudioContext || window.webkitAudioContext)();
+      await P.ac.resume();
+      const src = P.ac.createMediaStreamSource(stream);
+      P.analyser = P.ac.createAnalyser();
+      P.analyser.fftSize = 1024;
+      P.analyser.smoothingTimeConstant = 0.2;
+      src.connect(P.analyser);
+      P.buf = new Float32Array(P.analyser.fftSize);
+      $('#micpill').classList.remove('off');
+    } catch (e) { console.warn('audio graph', e); }
+  }
+}
+
+function closeCamera() {
+  if (P.stream) { P.stream.getTracks().forEach(t => t.stop()); P.stream = null; }
+  if (P.micStream) { P.micStream.getTracks().forEach(t => t.stop()); P.micStream = null; }
+  if (P.ac && P.ac.state !== 'closed') { try { P.ac.close(); } catch (e) {} }
+  P.ac = null; P.analyser = null; P.buf = null;
+  const v = $('#cam'); if (v) v.srcObject = null;
+  P.camReady = false;
+}
+
+/* ---------------------------------------------------------------- kayıt */
+function pickMime() {
+  const list = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm'
+  ];
+  for (const m of list) {
+    try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
+  }
+  return '';
+}
+
+async function countdown(n) {
+  if (!n) return;
+  const el = $('#cd');
+  el.classList.add('on');
+  for (let i = n; i > 0; i--) {
+    el.innerHTML = '<span>' + i + '</span>';
+    await new Promise(r => setTimeout(r, 900));
+  }
+  el.classList.remove('on');
+  el.innerHTML = '';
+}
+
+// her kayıt/kullanım en baştan başlar: metin en başa sarılır, takip sıfırdan kurulur
+function resetToStart() {
+  stopSTT();
+  P.pos = 0; P.curSpeed = 0; P.sttNext = 0; P.viewNext = 0; P.viewAcc = 0; P.wordTarget = -1;
+  STT.finCount = 0; STT.committed = 0; STT.baseCommitted = 0;
+  STT.finTexts = []; STT.finMarks = [];
+  render();
+}
+
+async function startRecording() {
+  if (P.recording) { stopRecording(); return; }
+  if (!P.stream || !P.stream.getVideoTracks().length) {
+    toast('Kamera hazır değil. İzin ver, sonra tekrar dene.');
+    return;
+  }
+  resetToStart();
+  // kelime takibi geri sayımdan önce başlasın: dokunma hâlâ taze, tanıma hemen açılır
+  STT.hold = true;
+  if (S.mode === 'words') { STT.failed = false; STT.netFails = 0; STT.lastErr = ''; STT.quickEnds = 0; startSTT(); }
+  await countdown(S.countdown);
+
+  P.mime = pickMime();
+  P.chunks = [];
+  const opts = { videoBitsPerSecond: S.recQuality * 1000000 };
+  if (P.mime) opts.mimeType = P.mime;
+
+  try { P.rec = new MediaRecorder(P.stream, opts); }
+  catch (e) {
+    try { P.rec = new MediaRecorder(P.stream); }
+    catch (e2) { toast('Kayıt başlatılamadı: ' + e2.message); return; }
+  }
+  P.rec.ondataavailable = e => { if (e.data && e.data.size) P.chunks.push(e.data); };
+  P.rec.onstop = onRecStop;
+
+  try { P.rec.start(1000); }
+  catch (e) { toast('Kayıt başlatılamadı: ' + e.message); return; }
+
+  P.recording = true;
+  P.recT0 = performance.now();
+  P.playing = true;
+  STT.hold = false;
+  P.lastVoice = performance.now();
+  updateRecUI();
+  wakeLock();
+  if (S.hudHide) scheduleHudHide();
+}
+
+function stopRecording() {
+  if (!P.recording) return;
+  P.recording = false;
+  P.playing = false;
+  P.curSpeed = 0;
+  stopSTT();
+  try { P.rec.stop(); } catch (e) {}
+  updateRecUI();
+  showHUD();
+}
+
+function onRecStop() {
+  const type = (P.rec && P.rec.mimeType) || P.mime || 'video/mp4';
+  const blob = new Blob(P.chunks, { type });
+  P.chunks = [];
+  const dur = (performance.now() - P.recT0) / 1000;
+
+  if (!blob.size) { toast('Kayıt boş çıktı, tekrar dene'); return; }
+
+  const ext = /mp4/.test(type) ? 'mp4' : 'webm';
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  P.lastBlob = blob;
+  P.lastFile = new File([blob], 'prompter-' + stamp + '.' + ext, { type });
+
+  const v = $('#savevid');
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.src = URL.createObjectURL(blob);
+
+  const vt = P.stream && P.stream.getVideoTracks()[0];
+  const st = vt ? vt.getSettings() : {};
+  $('#saveinfo').textContent =
+    fmtTime(dur) + ' · ' + (st.width || '?') + '×' + (st.height || '?') +
+    ' · ' + (blob.size / 1048576).toFixed(1) + ' MB';
+
+  openSheet('save');
+}
+
+function updateRecUI() {
+  const b = $('#btn-rec');
+  if (!b) return;
+  b.classList.toggle('on', P.recording);
+  b.querySelector('.lbl').textContent = P.recording ? '0:00' : 'KAYIT';
+}
+
+function updateRecLabel() {
+  const b = $('#btn-rec');
+  if (!b) return;
+  const s = (performance.now() - P.recT0) / 1000;
+  const t = Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const l = b.querySelector('.lbl');
+  if (l && l.textContent !== t) l.textContent = t;
+}
+
+async function saveShare() {
+  if (!P.lastFile) return;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [P.lastFile] })) {
+      await navigator.share({ files: [P.lastFile], title: 'Prompter kaydı' });
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  saveDownload();
+}
+
+function saveDownload() {
+  if (!P.lastBlob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(P.lastBlob);
+  a.download = P.lastFile ? P.lastFile.name : 'prompter.mp4';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+}
+
+/* ---------------------------------------------------------------- ekran kilidi */
+let _wl = null;
+async function wakeLock() {
+  if (!S.wake || !('wakeLock' in navigator)) return;
+  try { _wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && P.recording) wakeLock();
+});
+
+/* ---------------------------------------------------------------- HUD */
+let _hudT = 0;
+function showHUD() {
+  const h = $('#hudbot'); if (h) h.classList.remove('hide');
+  clearTimeout(_hudT);
+  if (S.hudHide) scheduleHudHide();
+}
+function scheduleHudHide() {
+  clearTimeout(_hudT);
+  _hudT = setTimeout(() => {
+    if (P.playing || P.recording) $('#hudbot').classList.add('hide');
+  }, 4200);
+}
+
+/* ---------------------------------------------------------------- başlat */
+function startPrompt(id) {
+  const sc = DB.scripts.find(s => s.id === id);
+  if (!sc) return;
+  // kullanıcı tıklamasıyla senkron çağrıldığı için tam ekran izni burada alınır
+  if (S.autoFS) enterFullscreen();
+  P.id = id; P.script = sc;
+  P.idx = -1; P.lineIdx = -1; P.doneTo = -1; P.lines = [];
+  P.hlWord = -1; P.sttNext = 0; P.viewNext = 0; P.viewAcc = 0; P.wordTarget = -1; P.farFrom = 0;
+  P.pos = 0; P.curSpeed = 0; P.speaking = false;
+  P.playing = false; P.recording = false;
+  P.levels = []; P.floor = -60;
+  resetSTT();
+
+  buildText();
+  showScreen('scr-run');
+  applySettings();
+  $('#speedval').textContent = S.speed;
+  $('#micpill').classList.remove('off', 'live', 'hot');
+  if (S.mode === 'words' && !STT.Ctor) failSTT('destek yok');
+
+  // ilk kare hemen çizilsin (metin en başta, ilk kelime ışıklı)
+  layout();
+  P.pos = 0;
+  render();
+
+  requestAnimationFrame(() => {
+    layout();
+    P.pos = 0;   // metin her açılışta en baştan başlar
+    render();
+    startLoop();
+    showHUD();
+  });
+
+  P.facing = S.facing;
+  openCamera();
+  if (S.wake) wakeLock();
+}
+
+function exitPrompt() {
+  if (P.recording && !confirm('Kayıt sürüyor. Bitirip çıkmak istiyor musun?')) return;
+  if (P.recording) stopRecording();
+  P.playing = false;
+  stopSTT();
+  if (P.raf) { cancelAnimationFrame(P.raf); P.raf = 0; }
+  closeCamera();
+  showScreen('scr-lib');
+  renderLib();
+}
+
+/* ---------------------------------------------------------------- dokunma */
+(function bindTaps() {
+  const zone = $('#tapzone');
+  if (!zone) return;
+  let down = null, dragged = false, lastY = 0;
+
+  zone.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return;
+    down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    dragged = false; lastY = e.clientY;
+    try { zone.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+
+  zone.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dy = e.clientY - down.y;
+    if (!dragged && Math.abs(dy) > 9) { dragged = true; P.dragging = true; }
+    if (dragged) {
+      P.pos = clamp(P.pos - (e.clientY - lastY), 0, P.maxPos);
+      P.curSpeed = 0;
+      lastY = e.clientY;
+      render();
+    }
+  });
+
+  const end = e => {
+    if (!down) return;
+    const dt = performance.now() - down.t;
+    if (!dragged && dt < 450) {
+      const hidden = $('#hudbot').classList.contains('hide');
+      if (hidden) { showHUD(); }
+      else {
+        setPlaying(!P.playing);
+        if (P.playing) { P.lastVoice = performance.now(); P.curSpeed = 0; }
+        showHUD();
+      }
+    }
+    const wasDragged = dragged;
+    down = null; dragged = false; P.dragging = false;
+    if (wasDragged) {
+      // elle kaydırdıktan sonra kelime takibi kalan yerden devam etsin
+      // elle kaydırdıktan sonra kelime takibi kılavuzdaki kelimeden devam etsin
+      if (effMode() === 'words' && !STT.failed) {
+        P.sttNext = nearestWordIdx();
+        P.viewNext = P.sttNext; P.viewAcc = 0;
+        P.wordTarget = -1;
+        stopSTT();
+        if (P.playing) startSTT();
+      }
+    }
+  };
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+
+  // panel dışına dokunmak sadece HUD'ı gösterir
+  $('#scr-run').addEventListener('pointerdown', e => {
+    if (e.target.closest('#panel') || e.target.closest('#hudbot') || e.target.closest('.sheet')) return;
+    showHUD();
+  });
+})();
+
+function updatePlayIcon() {
+  const u = $('#prova-icon use');
+  if (!u) return;
+  u.setAttribute('href', P.playing ? '#i-pause' : '#i-play');
+}
+
+/* ---------------------------------------------------------------- butonlar */
+$('#btn-exit').addEventListener('click', exitPrompt);
+$('#btn-fs').addEventListener('click', () => { toggleFullscreen(); showHUD(); });
+$('#btn-rec').addEventListener('click', startRecording);
+$('#btn-prova').addEventListener('click', () => {
+  setPlaying(!P.playing);
+  if (P.playing) { P.lastVoice = performance.now(); P.curSpeed = 0; }
+  showHUD();
+});
+$('#btn-slow').addEventListener('click', () => {
+  S.speed = clamp(S.speed - 3, 4, 120); saveSoon();
+  $('#speedval').textContent = S.speed; showHUD();
+});
+$('#btn-fast').addEventListener('click', () => {
+  S.speed = clamp(S.speed + 3, 4, 120); saveSoon();
+  $('#speedval').textContent = S.speed; showHUD();
+});
+$('#btn-flip').addEventListener('click', async () => {
+  S.facing = S.facing === 'user' ? 'environment' : 'user';
+  saveSoon(); syncSheet();
+  await openCamera();
+  showHUD();
+});
+// durum balonuna dokun: kelime tanımayı yeniden başlat (ses seviyesi modundaysan kelime takibine dön)
+const _micpillEl = $('#micpill');
+if (_micpillEl) _micpillEl.addEventListener('click', e => {
+  e.stopPropagation();
+  if (S.mode !== 'words') {
+    S.mode = 'words';
+    saveSoon();
+    if (typeof syncSheet === 'function') syncSheet();
+    STT.mode = '';   // ayar değişimi algılanıp sıfırlansın
+    applySettings();
+    toast('Takip: kelime takibi');
+  } else {
+    retrySTT();
+    toast(STT.Ctor ? 'Kelime tanıma yeniden başlatıldı' : 'Bu tarayıcı kelime tanımayı desteklemiyor');
+  }
+  showHUD();
+});
+$('#btn-save-share').addEventListener('click', saveShare);
+$('#btn-save-dl').addEventListener('click', saveDownload);
+$('#btn-save-close').addEventListener('click', () => closeSheet('save'));
+
+/* ---------------------------------------------------------------- ayar değişimi */
+function onSettingsChanged() {
+  if (curScreen !== 'scr-run') return;
+  const v = $('#cam');
+  if (v) v.classList.toggle('mirror', !!S.previewMirror);
+  const sv = $('#speedval');
+  if (sv) sv.textContent = S.speed;
+  const mp = $('#micpill');
+  if (mp) mp.classList.toggle('off', S.mode === 'off');
+  // takip modu veya dil değiştiyse kelime takibini yeniden kur
+  if (STT.mode !== S.mode || STT.lang !== S.lang) {
+    resetSTT();
+    if (S.mode === 'words') {
+      if (P.playing) {
+        // çalarken kelime moduna geçildiyse kılavuzdaki kelimeden devam et
+        if (P.pos > 1) { P.sttNext = nearestWordIdx(); P.viewNext = P.sttNext; P.viewAcc = 0; P.wordTarget = -1; }
+        startSTT();
+      }
+    }
+  }
+  requestAnimationFrame(() => {
+    layout();
+    if (P.camReady && P.facing !== S.facing) openCamera();
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (curScreen === 'scr-run') requestAnimationFrame(layout);
+});
+window.addEventListener('orientationchange', () => {
+  if (curScreen === 'scr-run') setTimeout(layout, 320);
+});
+
+</script>
+</body>
+</html>
