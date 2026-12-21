@@ -243,11 +243,11 @@ h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
   border-right:2px solid rgba(255,255,255,.32);border-bottom:2px solid rgba(255,255,255,.32);border-radius:0 0 5px 0;
   transition:border-color .15s ease}
 #presize:active::after{border-color:rgba(255,255,255,.7)}
-#protate{position:absolute;right:0;top:0;width:36px;height:36px;z-index:7;touch-action:none;
+#protate{position:absolute;right:0;top:0;width:46px;height:46px;z-index:7;touch-action:none;
   cursor:grab;display:grid;place-items:center}
-#protate::after{content:"";width:15px;height:15px;margin:4px 4px 0 0;border:2px solid rgba(255,255,255,.32);
+#protate::after{content:"";width:18px;height:18px;margin:5px 5px 0 0;border:2px solid rgba(255,255,255,.42);
   border-left-color:transparent;border-radius:50%;transition:border-color .15s ease}
-#protate:active::after{border-color:rgba(255,255,255,.7);border-left-color:transparent}
+#protate:active::after{border-color:rgba(255,255,255,.85);border-left-color:transparent}
 #panel.free{outline:1px dashed rgba(255,255,255,.22);outline-offset:-1px}
 #panel.full #pmove,#panel.full #presize,#panel.full #protate{display:none}
 
@@ -2085,6 +2085,44 @@ function exitPrompt() {
   };
   panel.addEventListener('pointerup', up, true);
   panel.addEventListener('pointercancel', up, true);
+
+  /* iki parmakla kutu üzerinde çevirme (döndürme) */
+  const pts = new Map();
+  let twist = null;
+  const angDeg = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  panel.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      if (press) { clearTimeout(press.timer); press.moved = true; press.armed = false; }
+      const pair = [...pts.values()];
+      if (!free) { const bb = base(); free = { x: bb.x, y: bb.y, w: bb.w, h: bb.h, r: 0 }; }
+      twist = { a0: angDeg(pair[0], pair[1]), r0: free.r || 0, cur: false };
+      panel.classList.add('free');
+    }
+  }, true);
+  panel.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!twist || pts.size < 2) return;
+    e.preventDefault(); e.stopPropagation();
+    const pair = [...pts.values()];
+    let r = twist.r0 + (angDeg(pair[0], pair[1]) - twist.a0);
+    const snap = Math.round(r / 90) * 90;
+    if (Math.abs(r - snap) < 5) r = snap;
+    free.r = normDeg(r);
+    twist.cur = true;
+    paint();
+  }, true);
+  const ptsUp = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (twist && pts.size < 2) {
+      if (twist.cur) { e.preventDefault(); e.stopPropagation(); write(); layout(); }
+      twist = null;
+    }
+  };
+  panel.addEventListener('pointerup', ptsUp, true);
+  panel.addEventListener('pointercancel', ptsUp, true);
 
   window.addEventListener('resize', () => { if (panel.classList.contains('free')) apply(); });
 })();
