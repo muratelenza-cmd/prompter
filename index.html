@@ -1603,6 +1603,26 @@ async function openCamera() {
   P.stream = stream;
   P.facing = S.facing;
 
+  // gerçek çözünürlük düşük kaldıysa kameranın izin verdiği en yükseğe çıkar
+  try {
+    const vt = stream.getVideoTracks()[0];
+    if (vt) {
+      const st = vt.getSettings ? vt.getSettings() : {};
+      const cap = vt.getCapabilities ? vt.getCapabilities() : {};
+      const maxW = cap.width && cap.width.max ? cap.width.max : 0;
+      const maxH = cap.height && cap.height.max ? cap.height.max : 0;
+      if (maxW && st.width && st.width < Math.min(maxW, 1920)) {
+        await vt.applyConstraints({
+          width: { ideal: Math.min(maxW, 1920) },
+          height: { ideal: Math.min(maxH || 1080, 1080) }
+        }).catch(() => {});
+      }
+      const fin = vt.getSettings ? vt.getSettings() : {};
+      if (fin.width && fin.width < 720) toast('Kamera düşük çözünürlükte: ' + fin.width + '×' + fin.height);
+      console.log('Kamera çözünürlüğü:', fin.width + '×' + fin.height, 'max:', maxW + '×' + maxH);
+    }
+  } catch (e) {}
+
   const v = $('#cam');
   const hasVideo = stream.getVideoTracks().length > 0;
   if (hasVideo) {
